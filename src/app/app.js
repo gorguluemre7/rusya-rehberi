@@ -1,15 +1,18 @@
 import {setup,view as metroView,near,target,dkm} from './metro.js';
+import {make} from './plan.js';
 const $=(s)=>document.querySelector(s),view=$('#view');
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k.filter(x=>x!=null));return e};
 const CITY={M:'Moskova',P:'St. Petersburg'};
 const BIG='rehber-dosyalar';
 const standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isiOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
-let D,G,FILES,byId={},ready=false,pos=null,worker,shotURL,lastResult;
+const state={pos:null};
+let D,G,Y,X,FILES,byId={},ready=false,worker,shotURL,lastResult;
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 const go=(h)=>{location.hash=h};
-$('#back').onclick=()=>go(location.hash.startsWith('#yer/')&&lastResult?.from===location.hash?'sonuc':'');
+const trail=[];
+$('#back').onclick=()=>{const h=location.hash;if(h.startsWith('#yer/')&&lastResult?.from===h)return go('sonuc');if(['#cumle','#adres','#bilgi'].includes(h))return go('daha');trail.pop();const p=trail.pop();go(p??(h.startsWith('#durak/')?'plan':''))};
 const fold=(s)=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
 
 async function missing(){
@@ -35,11 +38,11 @@ async function download(onp){
 
 function row(s,extra){
   const b=el('button',{className:'row',onclick:()=>{if(lastResult&&location.hash==='#sonuc')lastResult.from='#yer/'+s.id;go('yer/'+s.id)}},
-    el('img',{src:'d/'+s.img,alt:'',loading:'lazy'}),
+    s.img?el('img',{src:'d/'+s.img,alt:'',loading:'lazy'}):el('span',{className:'noimg',ariaHidden:'true',textContent:s.tr[0]}),
     el('span',{},el('b',{textContent:s.tr}),el('small',{textContent:s.ru}),extra?el('small',{textContent:extra}):null));
   return b;
 }
-const dist=(s)=>{if(!pos)return null;const r=Math.PI/180,x=(s.lon-pos.lon)*Math.cos(s.lat*r),y=s.lat-pos.lat,k=Math.hypot(x,y)*111.2;
+const dist=(s)=>{const pos=state.pos;if(!pos)return null;const r=Math.PI/180,x=(s.lon-pos.lon)*Math.cos(s.lat*r),y=s.lat-pos.lat,k=Math.hypot(x,y)*111.2;
   return k>60?null:k<1?`Yaklaşık ${Math.round(k*10)*100||100} m uzakta`:`Yaklaşık ${k.toFixed(1).replace('.',',')} km uzakta`};
 
 function home(){
@@ -64,21 +67,21 @@ function home(){
       el('p',{className:'soft',textContent:'Rehber telefonda. İnternetsiz çalışır.'}));
   }
   const q=el('input',{type:'search',placeholder:'Yer ara',ariaLabel:'Yer ara'}),list=el('div');
-  const fill=()=>{list.replaceChildren();for(const c of 'MP'){const s=G.filter(s=>s.city===c&&fold(s.tr+' '+s.ru).includes(fold(q.value.trim())));
+  const fill=()=>{list.replaceChildren();for(const c of 'MP'){const s=Y.filter(s=>s.city===c&&fold(s.tr+' '+s.ru).includes(fold(q.value.trim())));
     if(s.length)list.append(el('h2',{textContent:CITY[c]}),...s.map(x=>row(x,dist(x))))}
-    if(!list.children.length)list.append(el('p',{className:'soft',textContent:'Bu adla bir yer yok. Rehberde şimdilik '+G.length+' yer var.'}))};
+    if(!list.children.length)list.append(el('p',{className:'soft',textContent:'Bu adla bir yer yok. Rehberde şimdilik '+Y.length+' yer var.'}))};
   q.oninput=fill;fill();
   out.push(q);
-  if(!pos)out.push(el('button',{className:'alt',style:'margin-top:8px',textContent:'Bana uzaklıklarını göster',onclick:(e)=>locate(e.target)}));
+  if(!state.pos)out.push(el('button',{className:'alt',style:'margin-top:8px',textContent:'Bana uzaklıklarını göster',onclick:(e)=>locate(e.target)}));
   out.push(list,el('button',{className:'alt',textContent:'Fotoğraf kaynakları',onclick:()=>go('kaynak')}));
   return ['Rusya Rehberi',out];
 }
 function locate(b){
   b.textContent='Konum alınıyor';
-  navigator.geolocation?.getCurrentPosition(p=>{pos={lat:p.coords.latitude,lon:p.coords.longitude};render()},
+  navigator.geolocation?.getCurrentPosition(p=>{state.pos={lat:p.coords.latitude,lon:p.coords.longitude};render()},
     ()=>{b.textContent='Konum alınamadı. Yeniden dene'},{enableHighAccuracy:true,timeout:20000,maximumAge:60000});
 }
-const getPos=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok(pos={lat:p.coords.latitude,lon:p.coords.longitude}),no,{enableHighAccuracy:true,timeout:20000,maximumAge:60000}):no());
+const getPos=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok(state.pos={lat:p.coords.latitude,lon:p.coords.longitude}),no,{enableHighAccuracy:true,timeout:20000,maximumAge:60000}):no());
 function metroNear(s){
   const c=D.metro[s.city],n=near(c,s.lat,s.lon,2);if(n[0].d>3)return el('p',{className:'soft',textContent:'Yakınında metro yok.'});
   return el('div',{className:'card'},el('h2',{textContent:'En yakın metro'}),...n.filter((x,i)=>!i||x.d<1.6).map(x=>el('button',{className:'row slim',onclick:()=>{target(s.city,x.i);go('metro')}},
@@ -91,10 +94,10 @@ function detail(s){
     const u=new SpeechSynthesisUtterance([s.tr,...s.text,...s.look,s.note].join(' '));u.lang='tr-TR';
     const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('tr'));if(v)u.voice=v;
     u.onend=u.onerror=()=>{talking=false;say.textContent='Sesli dinle'};talking=true;say.textContent='Durdur';speechSynthesis.speak(u)}});
-  return [s.tr,[el('img',{className:'hero',src:'d/'+s.img,alt:s.tr}),el('p',{className:'credit',textContent:`Fotoğraf: ${s.credit}`}),
+  return [s.tr,[s.img?el('img',{className:'hero',src:'d/'+s.img,alt:s.tr}):null,s.img?el('p',{className:'credit',textContent:`Fotoğraf: ${s.credit}`}):null,
     el('p',{className:'ru',lang:'ru',textContent:s.ru}),el('p',{className:'soft',textContent:[CITY[s.city],s.year,dist(s)].filter(Boolean).join(', ')}),
     'speechSynthesis' in window?say:null,s.note?el('p',{className:'card warn',textContent:s.note}):null,
-    ...s.text.map(t=>el('p',{textContent:t})),el('h2',{textContent:'Yakından bak'}),el('ul',{},...s.look.map(t=>el('li',{textContent:t}))),metroNear(s)].filter(Boolean)];
+    ...s.text.map(t=>el('p',{textContent:t})),s.look.length?el('h2',{textContent:'Yakından bak'}):null,s.look.length?el('ul',{},...s.look.map(t=>el('li',{textContent:t}))):null,s.img?null:el('p',{className:'soft',textContent:'Bu yerin fotoğrafı yok. Fotoğrafla tanıma bu yeri henüz bulamaz.'}),metroNear(s),...X.placeBits(s)].filter(Boolean)];
 }
 function result(){
   const r=lastResult;if(!r){go('');return home()}
@@ -145,14 +148,14 @@ function info(){
 }
 const credits=()=>['Fotoğraf kaynakları',[el('p',{textContent:'Fotoğraflar Wikimedia Commons’tan alındı ve küçültüldü. Her biri kendi açık lisansıyla kullanılıyor.'}),
   el('ul',{},...G.map(s=>el('li',{},s.tr+': ',el('a',{href:s.src,textContent:s.credit})))),
-  el('p',{className:'soft',textContent:'Metro istasyonlarının temel verisi: metrostations (MIT), güncellenerek kullanıldı. Tanıma modeli: OpenCLIP ViT-B/16 (LAION-400M). Çalıştırma: ONNX Runtime Web. İkisi de MIT lisanslıdır.'})]];
+  el('p',{className:'soft',textContent:'Sokak haritası: © OpenStreetMap katkıcıları (ODbL), Protomaps karolarıyla ('+D.haritaTarih+'). Çizim: Leaflet, protomaps-leaflet ve PMTiles (BSD). Metro istasyonlarının temel verisi: metrostations (MIT), güncellenerek kullanıldı. Tanıma modeli: OpenCLIP ViT-B/16 (LAION-400M). Çalıştırma: ONNX Runtime Web. İkisi de MIT lisanslıdır.'})]];
 
 function render(){
-  if('speechSynthesis' in window)speechSynthesis.cancel();talking=false;
-  const h=location.hash.slice(1),[t,k]=h.startsWith('yer/')&&byId[h.slice(4)]?detail(byId[h.slice(4)]):h==='sonuc'?result():h==='kaynak'?credits():h==='cumle'?phrases():h==='adres'?places():h==='bilgi'?info():h==='metro'?['Metro',[metroView(D.metro,getPos)]]:home();
-  $('#title').textContent=t;const tab=['metro','cumle','adres','bilgi'].includes(h);$('#back').hidden=!h||tab;for(const x of document.querySelectorAll('#tabs a'))x.getAttribute('href')===(tab?'#'+h:'#')?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current');view.replaceChildren(...k);
+  if('speechSynthesis' in window)speechSynthesis.cancel();talking=false;X.leave();
+  const h=location.hash.slice(1),[t,k]=h.startsWith('yer/')&&byId[h.slice(4)]?detail(byId[h.slice(4)]):h==='sonuc'?result():h==='kaynak'?credits():h==='cumle'?phrases():h==='adres'?places():h==='bilgi'?info():h==='metro'?['Metro',[metroView(D.metro,getPos)]]:h==='plan'?X.planView():h==='harita'?X.mapView():h==='daha'?X.more():h.startsWith('durak/')?X.stopView(h.slice(6)):home();
+  $('#title').textContent=t;const tab=['metro','plan','harita','daha'].includes(h);$('#back').hidden=!h||tab;for(const x of document.querySelectorAll('#tabs a'))x.getAttribute('href')===(tab?'#'+h:['cumle','adres','bilgi'].includes(h)?'#daha':h.startsWith('durak/')?'#plan':'#')?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current');view.replaceChildren(...k);
 }
-addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(/^(yer|durak)\//.test(h)){if(trail.at(-1)!==h)trail.push(h)}else trail.splice(0,trail.length,h);render();scrollTo(0,0)});
 
 async function pixels(file){ // whole frame squeezed to 224x224, in halving steps so nothing aliases
   const url=URL.createObjectURL(file),img=new Image();img.src=url;await img.decode();
@@ -181,5 +184,6 @@ async function identify(file){
 for(const i of ['#cam','#lib'])$(i).onchange=e=>{const f=e.target.files[0];e.target.value='';identify(f)};
 
 D=await(await fetch('guide.json')).json();
-G=D.sights;G.thr=D.thr;FILES=D.files;for(const s of G)byId[s.id]=s;
+G=D.sights;G.thr=D.thr;FILES=D.files;Y=[...G,...D.yerler];for(const s of Y)byId[s.id]=s;
+X=make({byId,places:Y,H:D.harita,go,render:()=>render(),getPos,state});
 setup(D.metro);Object.defineProperty(D.metro,'date',{value:D.tarih,enumerable:false});ready=!(await missing()).length;render();
