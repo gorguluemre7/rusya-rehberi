@@ -1,5 +1,5 @@
-const V='68d3e47022',SHELL='rehber-kabuk-'+V;
-const FILES=['./','index.html','app.css','app.js','worker.js','guide.json','manifest.webmanifest','icon-180.png','icon-512.png','vendor/ort.wasm.min.mjs','vendor/ort-wasm-simd-threaded.mjs'];
+const V='60085e05c5',SHELL='rehber-kabuk-'+V;
+const FILES=['./','index.html','app.css','app.js','metro.js','worker.js','guide.json','manifest.webmanifest','icon-180.png','icon-512.png','vendor/ort.wasm.min.mjs','vendor/ort-wasm-simd-threaded.mjs'];
 addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(SHELL);await c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})));await skipWaiting()})()));
 addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('rehber-kabuk-')&&k!==SHELL)await caches.delete(k);await clients.claim()})()));
 addEventListener('fetch',e=>{

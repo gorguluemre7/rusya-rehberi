@@ -1,3 +1,4 @@
+import {setup,view as metroView,near,target,dkm} from './metro.js';
 const $=(s)=>document.querySelector(s),view=$('#view');
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k.filter(x=>x!=null));return e};
 const CITY={M:'Moskova',P:'St. Petersburg'};
@@ -28,6 +29,7 @@ async function download(onp){
     }catch(e){if(t>=3)throw e;await new Promise(r=>setTimeout(r,1000*(t+1)))}}
   }};
   await Promise.all([one(),one(),one()]);
+  const keep=new Set(FILES.map(f=>f.n));for(const r of await c.keys())if(!keep.has(new URL(r.url).pathname.split('/').pop()))await c.delete(r);
   if(navigator.storage?.persist)await navigator.storage.persist().catch(()=>{});
 }
 
@@ -53,7 +55,7 @@ function home(){
         b.hidden=true;p.hidden=false;m.setAttribute('role','status');
         try{await download(v=>{p.value=v;m.textContent=`İndiriliyor: %${Math.floor(v*100)}. Bu ekranı açık tut.`});ready=!(await missing()).length;render()}
         catch(e){b.hidden=false;b.textContent='Kaldığı yerden devam et';m.textContent='İndirme tamamlanmadı. Bağlantını kontrol edip yeniden dene. İnen kısım korunur.'}}});
-      missing().then(x=>{if(x.length<FILES.length)b.textContent='İndirmeye devam et'});
+      missing().then(x=>{if(x.length<FILES.length){b.textContent='Eksik dosyaları indir';m.textContent=`Yaklaşık ${Math.max(1,Math.round(x.reduce((a,f)=>a+f.s,0)/1e6))} MB kaldı. İnternet varken şimdi indir. İnmeden fotoğraf tanıma açılmaz.`}});
       out.push(el('div',{className:'card'},el('h2',{textContent:'Rehberi telefona indir'}),m,p,b));
     }
   }else{
@@ -76,6 +78,12 @@ function locate(b){
   navigator.geolocation?.getCurrentPosition(p=>{pos={lat:p.coords.latitude,lon:p.coords.longitude};render()},
     ()=>{b.textContent='Konum alınamadı. Yeniden dene'},{enableHighAccuracy:true,timeout:20000,maximumAge:60000});
 }
+const getPos=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok(pos={lat:p.coords.latitude,lon:p.coords.longitude}),no,{enableHighAccuracy:true,timeout:20000,maximumAge:60000}):no());
+function metroNear(s){
+  const c=D.metro[s.city],n=near(c,s.lat,s.lon,2);if(n[0].d>3)return el('p',{className:'soft',textContent:'Yakınında metro yok.'});
+  return el('div',{className:'card'},el('h2',{textContent:'En yakın metro'}),...n.filter((x,i)=>!i||x.d<1.6).map(x=>el('button',{className:'row slim',onclick:()=>{target(s.city,x.i);go('metro')}},
+    el('span',{},el('b',{textContent:c.s[x.i][1]}),el('small',{},el('span',{lang:'ru',textContent:c.s[x.i][0]}),`, kuş uçuşu ${dkm(x.d)}. Yol tarifi için dokun`)))));
+}
 let talking=false;
 function detail(s){
   const say=el('button',{className:'alt',textContent:'Sesli dinle',onclick:()=>{
@@ -86,7 +94,7 @@ function detail(s){
   return [s.tr,[el('img',{className:'hero',src:'d/'+s.img,alt:s.tr}),el('p',{className:'credit',textContent:`Fotoğraf: ${s.credit}`}),
     el('p',{className:'ru',lang:'ru',textContent:s.ru}),el('p',{className:'soft',textContent:[CITY[s.city],s.year,dist(s)].filter(Boolean).join(', ')}),
     'speechSynthesis' in window?say:null,s.note?el('p',{className:'card warn',textContent:s.note}):null,
-    ...s.text.map(t=>el('p',{textContent:t})),el('h2',{textContent:'Yakından bak'}),el('ul',{},...s.look.map(t=>el('li',{textContent:t})))].filter(Boolean)];
+    ...s.text.map(t=>el('p',{textContent:t})),el('h2',{textContent:'Yakından bak'}),el('ul',{},...s.look.map(t=>el('li',{textContent:t}))),metroNear(s)].filter(Boolean)];
 }
 function result(){
   const r=lastResult;if(!r){go('');return home()}
@@ -94,7 +102,7 @@ function result(){
   if(r.err)out.push(el('p',{className:'card warn',textContent:r.err}));
   else if(!r.top)out.push(el('p',{className:'soft',role:'status',textContent:r.first?'Fotoğraf inceleniyor. İlk kullanımda biraz uzun sürebilir.':'Fotoğraf inceleniyor.'}));
   else{
-    const sure=r.top[0].p>=G.thr;
+    const sure=r.top[0].p+2*(r.top[0].p-r.top[1].p)>=G.thr;
     out.push(el('h2',{textContent:sure?'En yakın eşleşmeler':'Emin değilim'}),
       el('p',{className:'soft',textContent:sure?'Fotoğrafındakiyle karşılaştır ve doğru olanı seç.':'Burası rehberde olmayabilir. Yine de en çok benzeyenler bunlar:'}),
       ...r.top.map(t=>row(byId[t.id],dist(byId[t.id]))));
@@ -132,17 +140,17 @@ function info(){
   const tel=(t)=>el('a',{className:'tel',href:'tel:'+t.replace(/ /g,''),textContent:t});
   return ['Bilgi',[el('h2',{textContent:'Acil numaralar'}),...D.tel.map(([n,t,x])=>el('div',{className:'card line'},el('span',{},el('b',{textContent:n}),x?el('small',{textContent:x}):null),tel(t))),
     el('h2',{textContent:'Türkiye temsilcilikleri'}),...D.kon.map(k=>el('div',{className:'card'},el('h2',{textContent:k.ad}),el('p',{lang:'ru',textContent:k.adr}),...k.tel.map(([n,t])=>el('p',{className:'line'},n,tel(t))),el('button',{className:'alt',textContent:'Adresi göster',onclick:()=>show(k.adr,k.ad)}))),
-    el('p',{className:'soft',textContent:`Temsilcilik bilgileri ${D.tarih} tarihinde ikincil kaynaklardan alındı. Yola çıkmadan mfa.gov.tr üzerinden kontrol et.`}),
+    el('p',{className:'soft',textContent:`Temsilcilik bilgileri ${D.tarih} tarihinde temsilciliklerin resmî sitelerinden alındı. Yola çıkmadan mfa.gov.tr üzerinden bir kez daha kontrol et.`}),
     el('h2',{textContent:'Bilmen iyi olur'}),...D.notlar.map(([b,t])=>el('div',{className:'card'},el('h2',{textContent:b}),el('p',{textContent:t}))),el('p',{className:'soft',textContent:`Son kontrol: ${D.tarih}. Kurallar değişebilir.`})]];
 }
 const credits=()=>['Fotoğraf kaynakları',[el('p',{textContent:'Fotoğraflar Wikimedia Commons’tan alındı ve küçültüldü. Her biri kendi açık lisansıyla kullanılıyor.'}),
   el('ul',{},...G.map(s=>el('li',{},s.tr+': ',el('a',{href:s.src,textContent:s.credit})))),
-  el('p',{className:'soft',textContent:'Tanıma modeli: OpenCLIP ViT-B/16 (LAION-400M). Çalıştırma: ONNX Runtime Web. İkisi de MIT lisanslıdır.'})]];
+  el('p',{className:'soft',textContent:'Metro istasyonlarının temel verisi: metrostations (MIT), güncellenerek kullanıldı. Tanıma modeli: OpenCLIP ViT-B/16 (LAION-400M). Çalıştırma: ONNX Runtime Web. İkisi de MIT lisanslıdır.'})]];
 
 function render(){
   if('speechSynthesis' in window)speechSynthesis.cancel();talking=false;
-  const h=location.hash.slice(1),[t,k]=h.startsWith('yer/')&&byId[h.slice(4)]?detail(byId[h.slice(4)]):h==='sonuc'?result():h==='kaynak'?credits():h==='cumle'?phrases():h==='adres'?places():h==='bilgi'?info():home();
-  $('#title').textContent=t;const tab=['cumle','adres','bilgi'].includes(h);$('#back').hidden=!h||tab;for(const x of document.querySelectorAll('#tabs a'))x.getAttribute('href')===(tab?'#'+h:'#')?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current');view.replaceChildren(...k);
+  const h=location.hash.slice(1),[t,k]=h.startsWith('yer/')&&byId[h.slice(4)]?detail(byId[h.slice(4)]):h==='sonuc'?result():h==='kaynak'?credits():h==='cumle'?phrases():h==='adres'?places():h==='bilgi'?info():h==='metro'?['Metro',[metroView(D.metro,getPos)]]:home();
+  $('#title').textContent=t;const tab=['metro','cumle','adres','bilgi'].includes(h);$('#back').hidden=!h||tab;for(const x of document.querySelectorAll('#tabs a'))x.getAttribute('href')===(tab?'#'+h:'#')?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current');view.replaceChildren(...k);
 }
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 
@@ -174,4 +182,4 @@ for(const i of ['#cam','#lib'])$(i).onchange=e=>{const f=e.target.files[0];e.tar
 
 D=await(await fetch('guide.json')).json();
 G=D.sights;G.thr=D.thr;FILES=D.files;for(const s of G)byId[s.id]=s;
-ready=!(await missing()).length;render();
+setup(D.metro);Object.defineProperty(D.metro,'date',{value:D.tarih,enumerable:false});ready=!(await missing()).length;render();

@@ -15,6 +15,6 @@ s.kill()
 a=[Image.open(x) for x in O];W=Image.new('RGB',(440*len(a),932))
 for i,x in enumerate(a):W.paste(x,(i*440,0))
 W.save('/tmp/w/pages.png')
-D=__import__('json').load(open('/tmp/w/site/guide.json'));W=Image.new('RGB',(9*180,4*122));
+D=__import__('json').load(open('/tmp/w/site/guide.json'));W=Image.new('RGB',(9*180,7*122));
 for i,x in enumerate(D['sights']):W.paste(Image.open('/tmp/w/site/d/'+x['img']).resize((178,120)),(i%9*180,i//9*122))
 W.save('/tmp/w/heroes.png');print([x['id'] for x in D['sights']])

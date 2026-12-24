@@ -10,3 +10,4 @@ Fotoğraf telefonda, tarayıcının içinde tanınır; hiçbir fotoğraf ya da a
 - Fotoğraflar: Wikimedia Commons (Google Landmarks Dataset v2 üzerinden). Her fotoğrafın sahibi ve lisansı uygulamadaki "Fotoğraf kaynakları" sayfasındadır.
 - Tanıma modeli: OpenCLIP ViT-B/16, LAION-400M (MIT)
 - ONNX Runtime Web (MIT)
+- Metro istasyonlarının temel verisi: npm `metrostations` 6.0.0 (MIT), 24 Aralık 2026 itibarıyla elle güncellendi (`src/metro.py`)

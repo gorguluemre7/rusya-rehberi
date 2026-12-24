@@ -6,10 +6,10 @@ P=[
 ("Otel",[("Rezervasyonumuz var","У нас забронирован номер","U nas zabraniravan nomir"),("Wi-Fi şifresi nedir?","Какой пароль от Wi-Fi?","Kakoy parol at vay-fay?"),("Göçmen kaydı belgemizi alabilir miyiz?","Можно получить регистрацию?","Mojna paluçit rigistratsiyu?"),("Bavulları bırakabilir miyiz?","Можно оставить багаж?","Mojna astavit bagaj?")]),
 ("Acil",[("Yardım edin!","Помогите!","Pamagite!"),("Doktora ihtiyacım var","Мне нужен врач","Mnye nujin vraç"),("Ambulans çağırın","Вызовите скорую","Vızavite skoruyu"),("Polis çağırın","Вызовите полицию","Vızavite palitsiyu"),("Eczane nerede?","Где аптека?","Gdye aptyeka?"),("Pasaportumu kaybettim","Я потерял паспорт (erkek) / Я потеряла паспорт (kadın)","Ya patiryal paspart / Ya patiryala paspart"),("Çantam çalındı","У меня украли сумку","U minya ukrali sumku"),("Türk konsolosluğunu aramak istiyorum","Мне нужно позвонить в консульство Турции","Mnye nujna pazvanit f konsulstva Turtsii"),("Burası ağrıyor","Здесь болит","Zdyes balit")])]
 TEL=[("Acil durum (hepsi)","112","Polis, ambulans ve itfaiye için ortak numara"),("İtfaiye","101",""),("Polis","102",""),("Ambulans","103","")]
-KON=[dict(ad="Moskova Büyükelçiliği",adr="7-й Ростовский переулок, 12, Москва",tel=[("Santral","+7 495 994 48 08"),("Konsolosluk şubesi","+7 495 994 93 59"),("Mesai dışı nöbetçi (doğrulanmadı)","+7 906 770 11 90")]),
-dict(ad="St. Petersburg Başkonsolosluğu",adr="7-я Советская улица, 24, Санкт-Петербург",tel=[("Santral","+7 812 577 18 12"),("Nöbetçi (doğrulanmadı)","+7 921 553 22 48")])]
+KON=[dict(ad="Moskova Büyükelçiliği",adr="7-й Ростовский переулок, 12, Москва",tel=[("Santral","+7 495 994 48 08"),("Konsolosluk şubesi","+7 495 994 93 59"),("Nöbetçi, acil durum","+7 906 770 11 90")]),
+dict(ad="St. Petersburg Başkonsolosluğu",adr="7-я Советская улица, 24, Санкт-Петербург",tel=[("Santral","+7 812 577 18 12"),("Konsolosluk işlemleri","+7 812 577 44 69"),("Nöbetçi, acil durum","+7 933 340 91 33")])]
 NOT=[("İnternet","Yabancı SIM kartlarda Rusya'ya girişten sonra 24 saat mobil internet ve SMS kapalı olabiliyor. Bölge ya da operatör değişince yeniden başlayabiliyor. İki şehirde de zaman zaman genel mobil internet kesintileri oluyor."),
 ("Ödeme","Rusya dışında verilmiş Visa ve Mastercard kartlar 2022'den beri Rusya'da çalışmıyor. Yanınıza nakit alın ve hepsini tek yerde taşımayın."),
 ("İletişim","WhatsApp engelli, Telegram yavaşlatılmış olarak bildiriliyor. Ailenizle nasıl haberleşeceğinizi yola çıkmadan kararlaştırın."),
 ("Yola çıkmadan","Uygulamayı uçak modunda bir kez açıp deneyin. Telefonun harita uygulamasına Moskova ve St. Petersburg'u çevrimdışı indirin. Pasaport fotoğrafını telefona ve kâğıda alın.")]
-KON_DATE="25 Aralık 2026"
+KON_DATE="24 Aralık 2026"

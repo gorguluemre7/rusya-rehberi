@@ -2,10 +2,11 @@ import numpy as np,json,os,re,hashlib,shutil,sys,glob
 from PIL import Image,ImageDraw,ImageOps
 from guide_data import G
 from extras import P,TEL,KON,NOT,KON_DATE
+from metro import pack
 OUT=sys.argv[1] if len(sys.argv)>1 else '/tmp/w/site'; shutil.rmtree(OUT,ignore_errors=True); shutil.copytree('app',OUT); os.makedirs(OUT+'/d')
 A=json.load(open('/tmp/gld/attr.json')); E=[];L=[];roots=[]
 J={i:c for _,i,c in json.load(open('/tmp/gld/jobs.json'))}
-for npz,root in (('/tmp/w/q.npz','/tmp/gld/img'),('/tmp/w/qm.npz','/tmp/gld/imgm')):
+for npz,root in (('/tmp/w/q_all.npz','/tmp/gld/img'),('/tmp/w/qm.npz','/tmp/gld/imgm')):
     if os.path.exists(npz):
         z=np.load(npz); E.append(z['e']);L+=[str(f) for f in z['f']];roots+=[root]*len(z['f'])
 E=np.concatenate(E); extra=json.load(open('/tmp/gld/commons.json')) if os.path.exists('/tmp/gld/commons.json') else {}
@@ -28,7 +29,7 @@ for g in G:
     sights.append(dict(id=g[0],city=g[1],tr=g[2],ru=g[3],lat=g[4],lon=g[5],year=g[6],text=g[7],look=g[8],note=g[9],img=put(open('/tmp/w/t.jpg','rb').read(),'.jpg'),credit=f'{a[1]}, {lic}, Wikimedia Commons (kırpıldı)',src=src))
 q8=lambda V:np.round(V/np.abs(V).max(1,keepdims=True)*127).astype('i1')
 V=q8(np.concatenate(V)); TX=q8(np.stack([TV[s['id']] for s in sights]))
-D=dict(thr=float(open('/tmp/w/thr.txt').read()),tw=.5,text=put(TX.tobytes(),'.bin'),cumle=P,tel=TEL,kon=KON,notlar=NOT,tarih=KON_DATE,index=put(V.tobytes(),'.bin'),wasm=chunks('app/vendor/ort-wasm-simd-threaded.wasm'),model=chunks('/tmp/w/b16q.onnx'),refs=refs,sights=sights)
+D=dict(thr=float(open('/tmp/w/thr.txt').read()),tw=.5,text=put(TX.tobytes(),'.bin'),cumle=P,tel=TEL,kon=KON,notlar=NOT,metro=pack(),tarih=KON_DATE,index=put(V.tobytes(),'.bin'),wasm=chunks('app/vendor/ort-wasm-simd-threaded.wasm'),model=chunks('/tmp/w/b16q.onnx'),refs=refs,sights=sights)
 os.remove(OUT+'/vendor/ort-wasm-simd-threaded.wasm'); D['files']=files
 json.dump(D,open(OUT+'/guide.json','w'),ensure_ascii=False,separators=(',',':'))
 for s in (180,512):
