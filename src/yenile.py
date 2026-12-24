@@ -1,0 +1,22 @@
+# Rebuilds docs/ from the current docs/ without the photo and model sources: app shell, extra places, map packs.
+# usage: python3 yenile.py M=moscow.pmtiles P=petersburg.pmtiles S=pushkin.pmtiles   (packs may be left out to keep the current ones)
+import json,sys,os,shutil,hashlib,glob
+SRC=os.path.dirname(os.path.abspath(__file__));DOCS=os.path.join(SRC,'..','docs');os.makedirs(DOCS+'/h',exist_ok=True)
+D=json.load(open(DOCS+'/guide.json'));H=D.get('harita',{})
+D['yerler']=[dict(id=i,city=c,tr=t,ru=r,lat=a,lon=o,year='',text=x,look=[],note=n) for i,c,t,r,a,o,x,n in json.load(open(SRC+'/yerler.json'))]
+ids=[s['id'] for s in D['sights']+D['yerler']];assert len(ids)==len(set(ids))
+for a in sys.argv[1:]:
+    k,p=a.split('=',1);b=open(p,'rb').read();H[k]=dict(files=[])
+    for i in range(0,len(b),12_000_000):
+        c=b[i:i+12_000_000];h=hashlib.sha256(c).hexdigest();n=h[:12]+'.bin';open(f'{DOCS}/h/{n}','wb').write(c);H[k]['files'].append(dict(n=n,s=len(c),h=h))
+D['harita']={k:H[k] for k in 'MPS'};D['haritaTarih']='31 Mart 2026'
+keep={f['n'] for p in H.values() for f in p['files']}
+for p in glob.glob(DOCS+'/h/*'):
+    if os.path.basename(p) not in keep:os.remove(p)
+for p in glob.glob(SRC+'/app/*')+glob.glob(SRC+'/app/vendor/*'):
+    if os.path.isfile(p) and not p.endswith('.wasm'):shutil.copy(p,os.path.join(DOCS,os.path.relpath(p,SRC+'/app')))
+json.dump(D,open(DOCS+'/guide.json','w'),ensure_ascii=False,separators=(',',':'))
+shell=sorted(p for p in glob.glob(DOCS+'/*.*')+glob.glob(DOCS+'/vendor/*') if os.path.isfile(p))
+b=hashlib.sha256(b''.join(open(p,'rb').read() for p in shell)).hexdigest()[:10]
+t=open(SRC+'/app/sw.js').read().replace('__BUILD__',b);open(DOCS+'/sw.js','w').write(t)
+print(len(D['sights']),'+',len(D['yerler']),'yer;',{k:round(sum(f['s'] for f in v['files'])/1e6,1) for k,v in D['harita'].items()},'MB; sürüm',b)

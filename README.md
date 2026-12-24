@@ -6,7 +6,16 @@ Fotoğraf telefonda, tarayıcının içinde tanınır; hiçbir fotoğraf ya da a
 - `docs/`: yayınlanan uygulama (GitHub Pages)
 - `src/`: kaynak metinler, uygulama kodu ve hazırlama betikleri. `src/data` içindeki dosyalar `/tmp/w` ve `/tmp/gld` altına konunca `build.py` çalışır; model için önce `conv.py` ve `export.py` gerekir.
 
+Uygulama kodunu, ek yerleri (`src/yerler.json`) veya harita paketlerini değiştirince `python3 src/yenile.py` yeterlidir; fotoğraf ve model kaynakları gerekmez.
+Harita paketleri `pmtiles extract` ile, en fazla 15. yakınlaştırma düzeyinde kesilir: Moskova `37.50,55.66,37.70,55.85`, Petersburg `30.17,59.85,30.42,59.99`, Puşkin `30.36,59.69,30.45,59.74`.
+Tarayıcı testi: `python3 src/e2e_harita.py` (gerekirse `CHROMIUM=/yol/chrome`).
+
+## Kişisel plan
+Gezi planı bu depoda ve sitede bulunmaz. Uygulamadaki "Plan yükle" düğmesiyle seçilen dosya yalnızca telefonda saklanır. Plan dosyalarını ve yedekleri depoya eklemeyin.
+
 ## Kaynaklar ve lisanslar
+- Sokak haritası ve ek yerlerin konumları: © OpenStreetMap katkıcıları (ODbL), Protomaps karolarıyla
+- Leaflet (BSD-2), protomaps-leaflet ve PMTiles (BSD-3)
 - Fotoğraflar: Wikimedia Commons (Google Landmarks Dataset v2 üzerinden). Her fotoğrafın sahibi ve lisansı uygulamadaki "Fotoğraf kaynakları" sayfasındadır.
 - Tanıma modeli: OpenCLIP ViT-B/16, LAION-400M (MIT)
 - ONNX Runtime Web (MIT)
