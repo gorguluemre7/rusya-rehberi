@@ -1,0 +1,134 @@
+{
+ "kizil_meydan": {
+  "img": "04c6b00125a3.jpg",
+  "credit": "V&A Dudush, CC BY 3.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:Panoramio_-_V%26A_Dudush_-_%D0%9D%D0%BE%D1%87%D1%8C_%D0%B8_%D0%BF%D0%BB%D0%BE%D1%89%D0%B0%D0%B4%D1%8C_%D0%BF%D1%83%D1%81%D1%82%D0%B0._Moscow._Red_Square.jpg",
+  "tani": false
+ },
+ "nikolskaya": {
+  "img": "1d982c033112.jpg",
+  "credit": "Ludvig14, CC BY-SA 3.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:Moscow_Nikolskaya5_F08.jpg",
+  "tani": true
+ },
+ "aleksandr_bahcesi": {
+  "img": "42c264c5cb37.jpg",
+  "credit": "alvgor, CC BY 3.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:%D0%90%D0%BB%D0%B5%D0%BA%D1%81%D0%B0%D0%BD%D0%B4%D1%80%D0%BE%D0%B2%D1%81%D0%BA%D0%B8%D0%B9_%D1%81%D0%B0%D0%B4._%D0%91%D0%BE%D1%80%D0%BE%D0%B2%D0%B8%D1%86%D0%BA%D0%B0%D1%8F_%D0%B1%D0%B0%D1%88%D0%BD%D1%8F._-_panoramio.jpg",
+  "tani": true
+ },
+ "katedral_meydani": {
+  "img": "d5e1aca95ac6.jpg",
+  "credit": "Anna Esh, CC BY-SA 3.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:%D0%A1%D0%BE%D0%B1%D0%BE%D1%80_%D0%91%D0%BB%D0%B0%D0%B3%D0%BE%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D1%81%D0%BA%D0%B8%D0%B9_(%D0%9C%D0%BE%D1%81%D0%BA%D0%B2%D0%B0_%D0%B8_%D0%9C%D0%BE%D1%81%D0%BA%D0%BE%D0%B2%D1%81%D0%BA%D0%B0%D1%8F_%D0%BE%D0%B1%D0%BB%D0%B0%D1%81%D1%82%D1%8C,_%D0%9C%D0%BE%D1%81%D0%BA%D0%B2%D0%B0,_%D0%A1%D0%BE%D0%B1%D0%BE%D1%80%D0%BD%D0%B0%D1%8F_%D0%BF%D0%BB%D0%BE%D1%89%D0%B0%D0%B4%D1%8C).JPG",
+  "tani": true
+ },
+ "hazine": {
+  "img": "5782667b45c9.jpg",
+  "credit": "Shakko, CC BY-SA 4.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:Kremlin_Armoury_(2010s)_by_shakko_02.jpg",
+  "tani": true
+ },
+ "arbat": {
+  "img": "4f57d9f5887c.jpg",
+  "credit": "NVO, CC BY-SA 4.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:Moscow,_Arbat_51_53_53.JPG",
+  "tani": false
+ },
+ "uzay_muzesi": {
+  "img": "a04b61b48336.jpg",
+  "credit": "Mikhail (Vokabre) Shcherbakov from Moscow, Russia, CC BY-SA 2.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:Memorial_Museum_of_Space_Exploration_(%D0%9C%D0%B5%D0%BC%D0%BE%D1%80%D0%B8%D0%B0%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9_%D0%BC%D1%83%D0%B7%D0%B5%D0%B9_%D0%BA%D0%BE%D1%81%D0%BC%D0%BE%D0%BD%D0%B0%D0%B2%D1%82%D0%B8%D0%BA%D0%B8)_(5585736057).jpg",
+  "tani": true
+ },
+ "vdnh_giris": {
+  "img": "c3f356241792.jpg",
+  "credit": "Janet2015, CC BY-SA 4.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:%D0%92%D0%94%D0%9D%D0%A5,_%D0%B3%D0%BB%D0%B0%D0%B2%D0%BD%D1%8B%D0%B9_%D0%B2%D1%85%D0%BE%D0%B4.JPG",
+  "tani": true
+ },
+ "tas_cicek": {
+  "img": "5c971205bde1.jpg",
+  "credit": "Janet2015, CC BY-SA 4.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:%D0%A4%D0%BE%D0%BD%D1%82%D0%B0%D0%BD_%D0%9A%D0%B0%D0%BC%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9_%D1%86%D0%B2%D0%B5%D1%82%D0%BE%D0%BA.JPG",
+  "tani": true
+ },
+ "kosmos_pavyon": {
+  "img": "37f4ebc9f5d2.jpg",
+  "credit": "Gennady Grachev from Moscow, Russia, CC BY 2.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:Moscow,_VDNKh,_boat_pier_behind_the_Cosmos_pavilion_(18996397270).jpg",
+  "tani": false
+ },
+ "leningradski_gar": {
+  "img": "10ef29e5b180.jpg",
+  "credit": "Gennady Grachev from Moscow, Russia, CC BY 2.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:Moscow,_Leningradsky_Rail_Terminal_(21237821512).jpg",
+  "tani": true
+ },
+ "nevski": {
+  "img": "487cff2e8864.jpg",
+  "credit": "Jorge Láscar from Melbourne, Australia, CC BY 2.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:Nevsky_Prospect_(21153644541).jpg",
+  "tani": false
+ },
+ "anickov": {
+  "img": "e286ff696e0e.jpg",
+  "credit": "Vlad&Mirom, CC BY-SA 3.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:%D0%90%D0%BD%D0%B8%D1%87%D0%BA%D0%BE%D0%B2_%D0%BC%D0%BE%D1%81%D1%82._%D0%92%D0%B8%D0%B4_%D0%BE%D1%82_%D0%90%D0%BD%D0%B8%D1%87%D0%BA%D0%BE%D0%B2%D0%B0_%D0%B4%D0%B2%D0%BE%D1%80%D1%86%D0%B0.jpg",
+  "tani": true
+ },
+ "aleksandrinski": {
+  "img": "84b6f12d5612.jpg",
+  "credit": "Pierre André, CC BY-SA 4.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:Saint_Petersbourg_Alexandrinsky_theatre_theater_(1).JPG",
+  "tani": false
+ },
+ "gostiny": {
+  "img": "64ae9e4191f6.jpg",
+  "credit": "Anirina, CC BY-SA 3.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:Gostiny_Dvor_(Saint_Petersburg)07_2011.jpg",
+  "tani": false
+ },
+ "faberge": {
+  "img": "574f1832be5b.jpg",
+  "credit": "Ninara from Helsinki, Finland, CC BY 2.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:St._Petersburg_IMG_8482_Faberg%C3%A9_Museum,_St._Petersburg_(26708580638).jpg",
+  "tani": false
+ },
+ "mariinski": {
+  "img": "376ce4e96a0d.jpg",
+  "credit": "Lite, CC BY-SA 3.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:Mariinsky_Theatre001.jpg",
+  "tani": true
+ },
+ "petropavlovsk_katedral": {
+  "img": "364dfb0339c5.jpg",
+  "credit": "Kulakov74, CC BY-SA 3.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:%D0%9F%D0%B5%D1%82%D1%80%D0%BE%D0%BF%D0%B0%D0%B2%D0%BB%D0%BE%D0%B2%D1%81%D0%BA%D0%B8%D0%B9_%D1%81%D0%BE%D0%B1%D0%BE%D1%80_%D0%B2_%D0%9F%D0%B5%D1%82%D1%80%D0%BE%D0%BF%D0%B0%D0%B2%D0%BB%D0%BE%D0%B2%D1%81%D0%BA%D0%BE%D0%B9_%D0%BA%D1%80%D0%B5%D0%BF%D0%BE%D1%81%D1%82%D0%B8.jpg",
+  "tani": true
+ },
+ "trubetskoy": {
+  "img": "167b89b15999.jpg",
+  "credit": "Mykhailo Gorbachov, CC BY-SA 3.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:%D0%A2%D1%8E%D1%80%D1%8C%D0%BC%D0%B0_%D0%A2%D1%80%D1%83%D0%B1%D0%B5%D1%86%D0%BA%D0%BE%D0%B3%D0%BE_%D0%B1%D0%B0%D1%81%D1%82%D0%B8%D0%BE%D0%BD%D0%B0_%D0%B2%D1%85%D0%BE%D0%B4.jpg",
+  "tani": false
+ },
+ "moskovski_gar": {
+  "img": "621e12e15d22.jpg",
+  "credit": "Екатерина Борисова, CC BY-SA 4.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:%D0%9C%D0%BE%D1%81%D0%BA%D0%BE%D0%B2%D1%81%D0%BA%D0%B8%D0%B9_%D0%B2%D0%BE%D0%BA%D0%B7%D0%B0%D0%BB01.jpg",
+  "tani": false
+ },
+ "katerina_parki": {
+  "img": "9676ea051a33.jpg",
+  "credit": "Васильева Лидия, CC BY-SA 4.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:%D0%95%D0%BA%D0%B0%D1%82%D0%B5%D1%80%D0%B8%D0%BD%D0%B8%D0%BD%D1%81%D0%BA%D0%B8%D0%B9_%D0%BF%D0%B0%D1%80%D0%BA._%D0%9C%D1%80%D0%B0%D0%BC%D0%BE%D1%80%D0%BD%D1%8B%D0%B9_%D0%BC%D0%BE%D1%81%D1%82%D0%B8%D0%BA,_%D0%BB%D0%B5%D1%82%D0%BE.jpg",
+  "tani": true
+ },
+ "novodevici_mezar": {
+  "img": "6ca41b907f60.jpg",
+  "credit": "Shuvaev, CC BY-SA 3.0, Wikimedia Commons (kırpıldı)",
+  "src": "https://commons.wikimedia.org/wiki/File:Moscow,_Novodevichy_cemetery,_entrance_gate.jpg",
+  "tani": false
+ }
+}
