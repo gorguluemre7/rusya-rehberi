@@ -1,7 +1,7 @@
 import {setup,view as metroView,near,target,dkm} from './metro.js';
 import {make} from './plan.js';
+import {el,icon,group,item,thumb,act,foldBox,search} from './ui.js';
 const $=(s)=>document.querySelector(s),view=$('#view');
-const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k.filter(x=>x!=null));return e};
 const CITY={M:'Moskova',P:'St. Petersburg'};
 const BIG='rehber-dosyalar';
 const standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
@@ -11,8 +11,10 @@ let D,G,Y,X,FILES,byId={},ready=false,worker,shotURL,lastResult;
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 const go=(h)=>{location.hash=h};
-const trail=[];
-$('#back').onclick=()=>{const h=location.hash;if(h.startsWith('#yer/')&&lastResult?.from===h)return go('sonuc');if(['#cumle','#adres','#bilgi'].includes(h))return go('daha');trail.pop();const p=trail.pop();go(p??(h.startsWith('#durak/')?'plan':''))};
+const trail=[],PARENT={cumle:'daha',adres:'daha',kur:'daha',bilgi:'daha',kaynak:'daha',sonuc:''};
+$('#back').append(icon('geri'));
+for(const a of document.querySelectorAll('#tabs a'))a.prepend(icon(a.hash.slice(1)||'rehber'));
+$('#back').onclick=()=>{const h=location.hash;if(h.startsWith('#yer/')&&lastResult?.from===h)return go('sonuc');const c=h.slice(1);if(c in PARENT)return go(PARENT[c]);go(trail.at(-2)??(h.startsWith('#durak/')?'plan':''))};
 const fold=(s)=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
 
 async function missing(){
@@ -36,129 +38,141 @@ async function download(onp){
   if(navigator.storage?.persist)await navigator.storage.persist().catch(()=>{});
 }
 
-function row(s,extra){
-  const b=el('button',{className:'row',onclick:()=>{if(lastResult&&location.hash==='#sonuc')lastResult.from='#yer/'+s.id;go('yer/'+s.id)}},
-    s.img?el('img',{src:'d/'+s.img,alt:'',loading:'lazy'}):el('span',{className:'noimg',ariaHidden:'true',textContent:s.tr[0]}),
-    el('span',{},el('b',{textContent:s.tr}),el('small',{textContent:s.ru}),extra?el('small',{textContent:extra}):null));
-  return b;
-}
-const dist=(s)=>{const pos=state.pos;if(!pos)return null;const r=Math.PI/180,x=(s.lon-pos.lon)*Math.cos(s.lat*r),y=s.lat-pos.lat,k=Math.hypot(x,y)*111.2;
-  return k>60?null:k<1?`Yaklaşık ${Math.round(k*10)*100||100} m uzakta`:`Yaklaşık ${k.toFixed(1).replace('.',',')} km uzakta`};
+const openPlace=s=>{if(lastResult&&location.hash==='#sonuc')lastResult.from='#yer/'+s.id;go('yer/'+s.id)};
+const row=(s,extra)=>item({lead:thumb(s),title:s.tr,ru:s.ru,sub:extra,onclick:()=>openPlace(s)});
+const away=(s,pos=state.pos)=>{const r=Math.PI/180,x=(s.lon-pos.lon)*Math.cos(s.lat*r),y=s.lat-pos.lat;return Math.hypot(x,y)*111.2};
+const dist=(s)=>{if(!state.pos)return null;const k=away(s);return k>60?null:k<1?`${Math.round(k*10)*100||100} m uzakta`:`${k.toFixed(1).replace('.',',')} km uzakta`};
+const tile=s=>{const d=dist(s);return el('button',{className:'sight',onclick:()=>openPlace(s)},el('span',{className:'pic'},thumb(s),X.done(s)?el('span',{className:'seen',title:'Gezdim'},icon('tamam')):null),
+  el('b',{textContent:s.tr}),d||s.year?el('small',{textContent:d||s.year}):null)};
 
-function home(){
-  const out=[];
-  if(!ready){
-    if(isiOS&&!standalone){
-      out.push(el('div',{className:'card'},el('h2',{textContent:'Önce ana ekrana ekle'}),
-        el('ol',{},el('li',{textContent:'Bu sayfayı Safari’de aç ve Paylaş düğmesine dokun.'}),el('li',{textContent:'“Ana Ekrana Ekle” seçeneğini seç.'}),el('li',{textContent:'Ana ekrandaki Rusya Rehberi simgesinden aç ve rehberi orada indir.'})),
-        el('p',{className:'soft',textContent:'Safari ile ana ekrandaki uygulamanın belleği ayrıdır. Rehberi burada indirirsen ana ekrandaki uygulamada görünmez.'})));
-    }else{
-      const p=el('progress',{max:1,value:0,hidden:true}),m=el('p',{className:'soft',textContent:`Yaklaşık ${Math.round(FILES.reduce((a,f)=>a+f.s,0)/1e6)} MB. Wi-Fi ile bir kez indir, sonra internet gerekmez.`});
-      const b=el('button',{className:'go',textContent:'Rehberi indir',onclick:async()=>{
-        b.hidden=true;p.hidden=false;m.setAttribute('role','status');
-        try{await download(v=>{p.value=v;m.textContent=`İndiriliyor: %${Math.floor(v*100)}. Bu ekranı açık tut.`});ready=!(await missing()).length;render()}
-        catch(e){b.hidden=false;b.textContent='Kaldığı yerden devam et';m.textContent='İndirme tamamlanmadı. Bağlantını kontrol edip yeniden dene. İnen kısım korunur.'}}});
-      missing().then(x=>{if(x.length<FILES.length){b.textContent='Eksik dosyaları indir';m.textContent=`Yaklaşık ${Math.max(1,Math.round(x.reduce((a,f)=>a+f.s,0)/1e6))} MB kaldı. İnternet varken şimdi indir. İnmeden fotoğraf tanıma açılmaz.`}});
-      out.push(el('div',{className:'card'},el('h2',{textContent:'Rehberi telefona indir'}),m,p,b));
-    }
-  }else{
-    out.push(el('button',{className:'go big',textContent:'Fotoğraf çek',onclick:()=>$('#cam').click()}),
-      el('button',{className:'alt',textContent:'Fotoğraflarımdan seç',onclick:()=>$('#lib').click()}),
-      el('p',{className:'soft',textContent:'Rehber telefonda. İnternetsiz çalışır.'}));
-  }
-  const q=el('input',{type:'search',placeholder:'Yer ara',ariaLabel:'Yer ara'}),list=el('div');
-  const fill=()=>{list.replaceChildren();for(const c of 'MP'){const s=Y.filter(s=>s.city===c&&fold(s.tr+' '+s.ru).includes(fold(q.value.trim())));
-    if(s.length)list.append(el('h2',{textContent:CITY[c]}),...s.map(x=>row(x,dist(x))))}
-    if(!list.children.length)list.append(el('p',{className:'soft',textContent:'Bu adla bir yer yok. Rehberde şimdilik '+Y.length+' yer var.'}))};
-  q.oninput=fill;fill();
-  out.push(q);
-  if(!state.pos)out.push(el('button',{className:'alt',style:'margin-top:8px',textContent:'Bana uzaklıklarını göster',onclick:(e)=>locate(e.target)}));
-  out.push(list,el('button',{className:'alt',textContent:'Fotoğraf kaynakları',onclick:()=>go('kaynak')}));
-  return ['Rusya Rehberi',out];
+function install(){
+  if(isiOS&&!standalone)return el('div',{className:'card'},el('h2',{textContent:'Önce ana ekrana ekle'}),
+    el('ol',{className:'num'},...['Bu sayfayı Safari’de aç ve Paylaş düğmesine dokun.','“Ana Ekrana Ekle” seçeneğini seç.','Ana ekrandaki Rusya Rehberi simgesinden aç ve rehberi orada indir.'].map(x=>el('li',{},el('span',{textContent:x})))),
+    el('p',{className:'soft',textContent:'Safari ile ana ekrandaki uygulamanın belleği ayrıdır. Rehberi burada indirirsen ana ekrandaki uygulamada görünmez.'}));
+  const p=el('progress',{max:1,value:0,hidden:true}),m=el('p',{className:'soft',textContent:`Yaklaşık ${Math.round(FILES.reduce((a,f)=>a+f.s,0)/1e6)} MB. Wi-Fi ile bir kez indir, sonra internet gerekmez.`}),label=el('span',{textContent:'Rehberi indir'});
+  const b=el('button',{className:'go',onclick:async()=>{
+    b.hidden=true;p.hidden=false;m.setAttribute('role','status');
+    try{await download(v=>{p.value=v;m.textContent=`İndiriliyor: %${Math.floor(v*100)}. Bu ekranı açık tut.`});ready=!(await missing()).length;render()}
+    catch(e){b.hidden=false;label.textContent='Kaldığı yerden devam et';m.textContent='İndirme tamamlanmadı. Bağlantını kontrol edip yeniden dene. İnen kısım korunur.'}}},icon('indir'),label);
+  missing().then(x=>{if(x.length<FILES.length){label.textContent='Eksik dosyaları indir';m.textContent=`Yaklaşık ${Math.max(1,Math.round(x.reduce((a,f)=>a+f.s,0)/1e6))} MB kaldı. İnternet varken şimdi indir. İnmeden fotoğraf tanıma açılmaz.`}});
+  return el('div',{className:'card'},el('h2',{textContent:'Rehberi telefona indir'}),m,p,b);
 }
-function locate(b){
-  b.textContent='Konum alınıyor';
-  navigator.geolocation?.getCurrentPosition(p=>{state.pos={lat:p.coords.latitude,lon:p.coords.longitude};render()},
-    ()=>{b.textContent='Konum alınamadı. Yeniden dene'},{enableHighAccuracy:true,timeout:20000,maximumAge:60000});
+function home(){
+  const top=ready?el('div',{className:'snap'},el('button',{className:'take',onclick:()=>$('#cam').click()},icon('kamera'),el('span',{},el('b',{textContent:'Fotoğraf çek'}),el('small',{textContent:'Karşındaki yapıyı tanı'}))),
+    el('button',{className:'pick',onclick:()=>$('#lib').click()},icon('galeri'),el('span',{textContent:'Galeri'}))):install();
+  const [box,q]=search('Yer ara'),list=el('div'),msg=el('p',{className:'soft',role:'status',hidden:true});
+  const seg=el('div',{className:'seg',role:'group',ariaLabel:'Şehir'},...Object.entries(CITY).map(([c,n])=>{const b=el('button',{textContent:n,onclick:()=>{state.city=c;save('rehber-sehir',c);fill()}});b.dataset.c=c;return b}));
+  const nearBtn=el('button',{className:'round',ariaLabel:'Yakınımdakileri göster',onclick:()=>{
+    if(state.pos){state.pos=null;msg.hidden=true;return fill()}
+    msg.hidden=false;msg.textContent='Konum alınıyor.';
+    getPos().then(()=>{const n=Y.reduce((a,s)=>away(s)<away(a)?s:a);
+      if(away(n)>60){state.pos=null;msg.textContent='Telefon seni bu iki şehirde göstermiyor.'}else{state.city=n.city;msg.textContent='En yakındaki yer en üstte.'}fill()},()=>{msg.textContent='Konum alınamadı. Yeniden dene.'})}},icon('konum'));
+  const pick=el('div',{className:'line2'},seg,nearBtn);
+  const fill=()=>{const w=fold(q.value.trim());pick.hidden=!!w;nearBtn.setAttribute('aria-pressed',!!state.pos);for(const b of seg.children)b.setAttribute('aria-pressed',b.dataset.c===state.city);
+    if(w){const s=Y.filter(s=>fold(s.tr+' '+s.ru).includes(w));list.replaceChildren(s.length?group(...s.map(x=>row(x,[CITY[x.city],dist(x)].filter(Boolean).join(', ')))):el('p',{className:'soft',textContent:`Bu adla bir yer yok. Rehberde ${Y.length} yer var.`}));return}
+    const s=Y.filter(s=>s.city===state.city);if(state.pos)s.sort((a,b)=>away(a)-away(b));list.replaceChildren(el('div',{className:'sights'},...s.map(tile)))};
+  q.oninput=fill;fill();
+  return ['Rusya Rehberi',[top,box,pick,msg,list]];
 }
 const getPos=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok(state.pos={lat:p.coords.latitude,lon:p.coords.longitude}),no,{enableHighAccuracy:true,timeout:20000,maximumAge:60000}):no());
 function metroNear(s){
   const c=D.metro[s.city],n=near(c,s.lat,s.lon,2);if(n[0].d>3)return el('p',{className:'soft',textContent:'Yakınında metro yok.'});
-  return el('div',{className:'card'},el('h2',{textContent:'En yakın metro'}),...n.filter((x,i)=>!i||x.d<1.6).map(x=>el('button',{className:'row slim',onclick:()=>{target(s.city,x.i);go('metro')}},
-    el('span',{},el('b',{textContent:c.s[x.i][1]}),el('small',{},el('span',{lang:'ru',textContent:c.s[x.i][0]}),`, kuş uçuşu ${dkm(x.d)}. Yol tarifi için dokun`)))));
+  return el('section',{},el('h2',{textContent:'En yakın metro'}),group(...n.filter((x,i)=>!i||x.d<1.6).map(x=>item({lead:'metro',title:c.s[x.i][1],ru:c.s[x.i][0],sub:`Kuş uçuşu ${dkm(x.d)}`,onclick:()=>{target(s.city,x.i);go('metro')}}))));
 }
 let talking=false;
 // photo and text of a place, shared by its own card and the plan stop
-const photo=s=>s.img?[el('img',{className:'hero',src:'d/'+s.img,alt:s.tr,onerror:e=>e.target.replaceWith(el('p',{className:'card soft',textContent:'Bu yerin fotoğrafı henüz telefona inmemiş. İnternet varken Rehber ekranındaki “Eksik dosyaları indir” düğmesine dokun.'}))}),el('p',{className:'credit',textContent:`Fotoğraf: ${s.credit}`})]:[];
-const story=s=>[s.note?el('p',{className:'card warn',textContent:s.note}):null,...s.text.map(t=>el('p',{textContent:t})),s.look.length?el('h2',{textContent:'Yakından bak'}):null,s.look.length?el('ul',{},...s.look.map(t=>el('li',{textContent:t}))):null,
-  s.img?null:el('p',{className:'soft',textContent:'Bu yer için açık lisanslı, uygun bir fotoğraf bulunamadı.'})].filter(Boolean);
-function detail(s){
-  const say=el('button',{className:'alt',textContent:'Sesli dinle',onclick:()=>{
-    if(talking){speechSynthesis.cancel();talking=false;say.textContent='Sesli dinle';return}
+const photo=s=>s?.img?el('img',{className:'hero',src:'d/'+s.img,alt:s.tr,onerror:e=>e.target.replaceWith(el('p',{className:'note nopic',textContent:'Bu yerin fotoğrafı henüz telefona inmemiş. İnternet varken Rehber ekranındaki “Eksik dosyaları indir” düğmesine dokun.'}))}):null;
+const credit=s=>el('p',{className:'foot',textContent:s.img?`Fotoğraf: ${s.credit}`:'Bu yer için açık lisanslı, uygun bir fotoğraf bulunamadı.'});
+const story=s=>[s.note?el('p',{className:'note warn',textContent:s.note}):null,...s.text.map(t=>el('p',{textContent:t})),s.look.length?el('h2',{textContent:'Yakından bak'}):null,s.look.length?el('ul',{},...s.look.map(t=>el('li',{textContent:t}))):null].filter(Boolean);
+// spoken description; the button turns into a stop button while it talks
+function listen(s){
+  if(!('speechSynthesis' in window))return null;
+  const b=act('ses','Dinle',()=>{
+    if(talking){speechSynthesis.cancel();talking=false;face();return}
     const u=new SpeechSynthesisUtterance([s.tr,...s.text,...s.look,s.note].join(' '));u.lang='tr-TR';
     const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('tr'));if(v)u.voice=v;
-    u.onend=u.onerror=()=>{talking=false;say.textContent='Sesli dinle'};talking=true;say.textContent='Durdur';speechSynthesis.speak(u)}});
-  return [s.tr,[...photo(s),
-    el('p',{className:'ru',lang:'ru',textContent:s.ru}),el('p',{className:'soft',textContent:[CITY[s.city],s.year,dist(s)].filter(Boolean).join(', ')}),
-    'speechSynthesis' in window?say:null,...story(s),G.includes(s)?null:el('p',{className:'soft',textContent:'Fotoğrafla tanıma bu yeri bulamaz.'}),metroNear(s),...X.placeBits(s)].filter(Boolean)];
+    u.onend=u.onerror=()=>{talking=false;face()};talking=true;face();speechSynthesis.speak(u)});
+  const face=()=>b.replaceChildren(icon(talking?'dur':'ses'),el('span',{textContent:talking?'Durdur':'Dinle'}));return b;
+}
+function detail(s){
+  return [s.tr,[photo(s),el('h1',{className:'lt',textContent:s.tr}),el('p',{className:'ru',lang:'ru',textContent:s.ru}),el('p',{className:'meta',textContent:[CITY[s.city],s.year,dist(s)].filter(Boolean).join(', ')}),
+    el('div',{className:'acts'},...X.placeActs(s),listen(s)),...story(s),metroNear(s),X.links(s,s.tr),
+    credit(s),G.includes(s)?null:el('p',{className:'foot',textContent:'Fotoğrafla tanıma bu yeri bulamaz.'})]];
 }
 function result(){
   const r=lastResult;if(!r){go('');return home()}
-  const out=[el('img',{className:'shot',src:shotURL,alt:'Çektiğin fotoğraf'})];
-  if(r.err)out.push(el('p',{className:'card warn',textContent:r.err}));
-  else if(!r.top)out.push(el('p',{className:'soft',role:'status',textContent:r.first?'Fotoğraf inceleniyor. İlk kullanımda biraz uzun sürebilir.':'Fotoğraf inceleniyor.'}));
+  const out=[el('div',{className:'shot'},el('img',{src:shotURL,alt:'Çektiğin fotoğraf'}))];
+  if(r.err)out.push(el('p',{className:'note warn',textContent:r.err}));
+  else if(!r.top)out.push(el('div',{className:'card wait',role:'status'},el('span',{className:'spin'}),el('span',{textContent:r.first?'Fotoğraf inceleniyor. İlk kullanımda biraz uzun sürebilir.':'Fotoğraf inceleniyor.'})));
   else{
     const sure=r.top[0].p+2*(r.top[0].p-r.top[1].p)>=G.thr;
     out.push(el('h2',{textContent:sure?'En yakın eşleşmeler':'Emin değilim'}),
       el('p',{className:'soft',textContent:sure?'Fotoğrafındakiyle karşılaştır ve doğru olanı seç.':'Burası rehberde olmayabilir. Yine de en çok benzeyenler bunlar:'}),
-      ...r.top.map(t=>row(byId[t.id],dist(byId[t.id]))));
+      group(...r.top.map(t=>row(byId[t.id],dist(byId[t.id])))));
   }
-  out.push(el('button',{className:'go',style:'margin-top:16px',textContent:'Yeni fotoğraf çek',onclick:()=>$('#cam').click()}),
-    el('button',{className:'alt',textContent:'Fotoğraflarımdan seç',onclick:()=>$('#lib').click()}));
+  out.push(el('button',{className:'go gap',onclick:()=>$('#cam').click()},icon('kamera'),'Yeni fotoğraf çek'),
+    el('button',{className:'alt',onclick:()=>$('#lib').click()},icon('galeri'),'Galeriden seç'));
   return ['Sonuç',out];
 }
 const KEY='rehber-adresler',load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 function speak(t,lang){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=lang;const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith(lang.slice(0,2)));if(v)u.voice=v;speechSynthesis.speak(u)}
 function show(big,small){ // full-screen text to hold up to someone
   const d=el('dialog',{className:'show'},el('p',{lang:'ru',textContent:big}),small?el('small',{textContent:small}):null,
-    el('div',{},'speechSynthesis' in window?el('button',{className:'alt',textContent:'Rusça seslendir',onclick:()=>speak(big,'ru-RU')}):null,el('button',{className:'go',textContent:'Kapat',onclick:()=>d.close()})));
+    el('div',{},'speechSynthesis' in window?el('button',{className:'alt',onclick:()=>speak(big,'ru-RU')},icon('ses'),'Rusça seslendir'):null,el('button',{className:'go',textContent:'Kapat',onclick:()=>d.close()})));
   d.onclose=()=>{if('speechSynthesis' in window)speechSynthesis.cancel();d.remove()};document.body.append(d);d.showModal();
 }
 function phrases(){
-  const q=el('input',{type:'search',placeholder:'Cümle ara',ariaLabel:'Cümle ara'}),list=el('div');
-  const fill=()=>{list.replaceChildren();for(const [c,items] of D.cumle){const m=items.filter(i=>fold(i.join(' ')).includes(fold(q.value.trim())));
-    if(m.length)list.append(el('h2',{textContent:c}),...m.map(([t,r,o])=>el('button',{className:'row',onclick:()=>show(r,t)},el('span',{},el('b',{textContent:t}),el('span',{className:'ruline',lang:'ru',textContent:r}),el('small',{textContent:'Okunuşu: '+o})))))}
+  const [box,q]=search('Cümle ara'),list=el('div');let only=null;
+  const chips=el('div',{className:'chips',role:'group',ariaLabel:'Konu'},...['Hepsi',...D.cumle.map(c=>c[0])].map((n,i)=>el('button',{textContent:n,onclick:()=>{only=i?n:null;fill()}})));
+  const fill=()=>{const w=fold(q.value.trim());chips.hidden=!!w;[...chips.children].forEach((b,i)=>b.setAttribute('aria-pressed',i?b.textContent===only:!only));list.replaceChildren();
+    for(const [c,items] of D.cumle){if(!w&&only&&c!==only)continue;const m=items.filter(i=>fold(i.join(' ')).includes(w));
+      if(m.length)list.append(...(only&&!w?[]:[el('h2',{textContent:c})]),group(...m.map(([t,r,o])=>item({title:el('span',{},el('small',{textContent:t}),el('b',{className:'ruline',lang:'ru',textContent:r}),el('small',{textContent:o})),onclick:()=>show(r,t)}))))}
     if(!list.children.length)list.append(el('p',{className:'soft',textContent:'Böyle bir cümle yok.'}))};
   q.oninput=fill;fill();
-  return ['Cümleler',[el('p',{className:'soft',textContent:'Bir cümleye dokun, karşındakine büyük yazıyla göster.'}),q,list]];
+  return ['Cümleler',[el('p',{className:'soft',textContent:'Bir cümleye dokun, karşındakine büyük yazıyla göster.'}),box,chips,list]];
 }
 function places(){
-  const L=load(KEY,[]),n=el('input',{placeholder:'Örnek: Otelimiz',ariaLabel:'Yerin adı'}),a=el('textarea',{rows:3,placeholder:'Adresi Rusça yaz veya yapıştır',ariaLabel:'Adres'});
-  const rate=el('input',{inputMode:'decimal',value:load('rehber-kur',''),placeholder:'Örnek: 0,50',ariaLabel:'1 ruble kaç lira'}),rub=el('input',{inputMode:'decimal',placeholder:'Ruble',ariaLabel:'Ruble tutarı'}),res=el('p',{className:'big',role:'status'});
-  const num=s=>{s=s.trim();if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');return parseFloat(s)};
-  const calc=()=>{save('rehber-kur',rate.value);const v=num(rate.value)*num(rub.value);res.textContent=isFinite(v)?v.toLocaleString('tr-TR',{maximumFractionDigits:2})+' lira':'Kuru ve tutarı yaz.'};rate.oninput=rub.oninput=calc;calc();
-  return ['Adresler',[...L.map((p,i)=>el('div',{className:'card'},el('h2',{textContent:p.n}),el('p',{lang:'ru',textContent:p.a}),el('div',{className:'two'},el('button',{className:'go',textContent:'Taksiciye göster',onclick:()=>show(p.a,p.n)}),
+  const L=load(KEY,[]),n=el('input',{placeholder:'Örnek: Otelimiz'}),a=el('textarea',{rows:3,placeholder:'Adresi Rusça yaz veya yapıştır'});
+  return ['Adreslerim',[...L.map((p,i)=>el('div',{className:'card'},el('h2',{textContent:p.n}),el('p',{lang:'ru',textContent:p.a}),el('div',{className:'two'},el('button',{className:'go',textContent:'Taksiciye göster',onclick:()=>show(p.a,p.n)}),
       el('button',{className:'alt',textContent:'Sil',onclick:(e)=>{if(e.target.dataset.ok){L.splice(i,1);save(KEY,L);render()}else{e.target.dataset.ok=1;e.target.textContent='Silmek için yine dokun'}}})))),
-    el('div',{className:'card'},el('h2',{textContent:'Adres ekle'}),n,a,el('button',{className:'go',textContent:'Kaydet',onclick:()=>{if(!a.value.trim()){a.focus();return}L.push({n:n.value.trim()||'Adres',a:a.value.trim()});save(KEY,L);render()}}),el('p',{className:'soft',textContent:'Yalnızca bu telefonda saklanır. Uygulamayı silersen adresler de silinir.'})),
-    el('div',{className:'card'},el('h2',{textContent:'Rubleyi liraya çevir'}),el('label',{},'1 ruble kaç lira? Güncel kuru sen yaz.',rate),el('label',{},'Ruble tutarı',rub),res)]];
+    el('div',{className:'card'},el('h2',{textContent:'Adres ekle'}),el('label',{className:'field'},'Yerin adı',n),el('label',{className:'field'},'Adres',a),el('button',{className:'go',textContent:'Kaydet',onclick:()=>{if(!a.value.trim()){a.focus();return}L.push({n:n.value.trim()||'Adres',a:a.value.trim()});save(KEY,L);render()}})),
+    el('p',{className:'foot',textContent:'Yalnızca bu telefonda saklanır. Uygulamayı silersen adresler de silinir.'})]];
+}
+function money(){
+  const rate=el('input',{inputMode:'decimal',value:load('rehber-kur',''),placeholder:'Örnek: 0,50'}),rub=el('input',{inputMode:'decimal',placeholder:'Örnek: 1500'}),res=el('p',{className:'sumline',role:'status'}),hint=el('p',{className:'soft',textContent:'Kuru ve tutarı yaz.'});
+  const num=s=>{s=s.trim();if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');return parseFloat(s)};
+  const calc=()=>{save('rehber-kur',rate.value);const v=num(rate.value)*num(rub.value),ok=isFinite(v);res.hidden=!ok;hint.hidden=ok;res.textContent=ok?v.toLocaleString('tr-TR',{maximumFractionDigits:2})+' lira':''};rate.oninput=rub.oninput=calc;calc();
+  return ['Kur çevirici',[el('div',{className:'card'},el('label',{className:'field'},'Ruble tutarı',rub),el('label',{className:'field'},'1 ruble kaç lira?',rate),hint,res),el('p',{className:'foot',textContent:'Güncel kuru sen yazarsın, uygulama onu hatırlar.'})]];
 }
 function info(){
-  const tel=(t)=>el('a',{className:'tel',href:'tel:'+t.replace(/ /g,''),textContent:t});
-  return ['Bilgi',[el('h2',{textContent:'Acil numaralar'}),...D.tel.map(([n,t,x])=>el('div',{className:'card line'},el('span',{},el('b',{textContent:n}),x?el('small',{textContent:x}):null),tel(t))),
-    el('h2',{textContent:'Türkiye temsilcilikleri'}),...D.kon.map(k=>el('div',{className:'card'},el('h2',{textContent:k.ad}),el('p',{lang:'ru',textContent:k.adr}),...k.tel.map(([n,t])=>el('p',{className:'line'},n,tel(t))),el('button',{className:'alt',textContent:'Adresi göster',onclick:()=>show(k.adr,k.ad)}))),
-    el('p',{className:'soft',textContent:`Temsilcilik bilgileri ${D.tarih} tarihinde temsilciliklerin resmî sitelerinden alındı. Yola çıkmadan mfa.gov.tr üzerinden bir kez daha kontrol et.`}),
-    el('h2',{textContent:'Bilmen iyi olur'}),...D.notlar.map(([b,t])=>el('div',{className:'card'},el('h2',{textContent:b}),el('p',{textContent:t}))),el('p',{className:'soft',textContent:`Son kontrol: ${D.tarih}. Kurallar değişebilir.`})]];
+  const href=t=>'tel:'+t.replace(/ /g,'');
+  return ['Acil ve bilgi',[el('div',{className:'sos'},...D.tel.map(([n,t,x],i)=>el('a',{href:href(t)},el('b',{textContent:t}),el('span',{textContent:i?n:x||n})))),
+    el('h2',{textContent:'Türkiye temsilcilikleri'}),...D.kon.map(k=>el('div',{className:'card'},el('h2',{textContent:k.ad}),el('p',{className:'soft',lang:'ru',textContent:k.adr}),...k.tel.map(([n,t])=>el('a',{className:'tel',href:href(t)},el('span',{textContent:n}),el('b',{textContent:t}))),el('button',{className:'alt gap',textContent:'Adresi taksiciye göster',onclick:()=>show(k.adr,k.ad)}))),
+    el('p',{className:'foot',textContent:`Temsilcilik bilgileri ${D.tarih} tarihinde temsilciliklerin resmî sitelerinden alındı. Yola çıkmadan mfa.gov.tr üzerinden bir kez daha kontrol et.`}),
+    el('h2',{textContent:'Bilmen iyi olur'}),...D.notlar.map(([b,t])=>foldBox(b,'',el('p',{textContent:t}))),el('p',{className:'foot',textContent:`Son kontrol: ${D.tarih}. Kurallar değişebilir.`})]];
 }
-const credits=()=>['Fotoğraf kaynakları',[el('p',{textContent:'Fotoğraflar Wikimedia Commons’tan alındı ve küçültüldü. Her biri kendi açık lisansıyla kullanılıyor.'}),
-  el('ul',{},...Y.filter(s=>s.img).map(s=>el('li',{},s.tr+': ',el('a',{href:s.src,textContent:s.credit})))),
+const credits=()=>['Kaynaklar',[el('p',{className:'soft',textContent:'Fotoğraflar Wikimedia Commons’tan alındı ve küçültüldü. Her biri kendi açık lisansıyla kullanılıyor.'}),
+  el('ul',{className:'src'},...Y.filter(s=>s.img).map(s=>el('li',{},s.tr+': ',el('a',{href:s.src,textContent:s.credit})))),
   el('p',{className:'soft',textContent:'Sokak haritası: © OpenStreetMap katkıcıları (ODbL), Protomaps karolarıyla ('+D.haritaTarih+'). Yürüyüş yolları: Overture Maps, OpenStreetMap verisiyle (ODbL). Çizim: Leaflet, protomaps-leaflet ve PMTiles (BSD). Metro istasyonlarının temel verisi: metrostations (MIT), güncellenerek kullanıldı. Tanıma modeli: OpenCLIP ViT-B/16 (LAION-400M). Çalıştırma: ONNX Runtime Web. İkisi de MIT lisanslıdır.'})]];
 
+const HOME={'':home,sonuc:result,plan:()=>X.planView(),harita:()=>X.mapView(),metro:()=>['Metro',[metroView(D.metro,getPos)]],daha:()=>X.more(),cumle:phrases,adres:places,kur:money,bilgi:info,kaynak:credits};
 function render(){
   if('speechSynthesis' in window)speechSynthesis.cancel();talking=false;X.leave();
-  const h=location.hash.slice(1),[t,k]=h.startsWith('yer/')&&byId[h.slice(4)]?detail(byId[h.slice(4)]):h==='sonuc'?result():h==='kaynak'?credits():h==='cumle'?phrases():h==='adres'?places():h==='bilgi'?info():h==='metro'?['Metro',[metroView(D.metro,getPos)]]:h==='plan'?X.planView():h==='harita'?X.mapView():h==='daha'?X.more():h.startsWith('durak/')?X.stopView(h.slice(6)):home();
-  $('#title').textContent=t;const tab=['metro','plan','harita','daha'].includes(h);$('#back').hidden=!h||tab;for(const x of document.querySelectorAll('#tabs a'))x.getAttribute('href')===(tab?'#'+h:['cumle','adres','bilgi'].includes(h)?'#daha':h.startsWith('durak/')?'#plan':'#')?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current');view.replaceChildren(...k);
+  const h=location.hash.slice(1),tab=['','plan','harita','metro','daha'].includes(h),[t,k]=h.startsWith('yer/')&&byId[h.slice(4)]?detail(byId[h.slice(4)]):h.startsWith('durak/')?X.stopView(h.slice(6)):(HOME[h]||home)();
+  const kids=k.filter(Boolean),b=document.body.classList;$('#title').textContent=t;$('#back').hidden=tab;
+  const cur=tab?h:PARENT[h]??(h.startsWith('durak/')?'plan':'');for(const x of document.querySelectorAll('#tabs a'))x.hash.slice(1)===cur?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current');
+  b.toggle('sub',!tab);b.toggle('full',h==='harita');b.toggle('bleed',kids[0]?.className==='hero');
+  if(h!=='harita'&&!kids.some(x=>x.className==='lt'))kids.unshift(el('h1',{className:'lt',textContent:t}));
+  view.replaceChildren(...kids);bar();
 }
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(/^(yer|durak)\//.test(h)){if(trail.at(-1)!==h)trail.push(h)}else trail.splice(0,trail.length,h);render();scrollTo(0,0)});
+// the small title in the bar takes over once the large one has scrolled away
+function bar(){const l=view.querySelector('.lt');document.body.classList.toggle('scrolled',!!l&&scrollY>4&&l.getBoundingClientRect().bottom<$('#bar').offsetHeight+4)}
+const spots={};let shown=location.hash.slice(1);
+addEventListener('scroll',()=>{spots[shown]=scrollY;bar()},{passive:true});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1),back=trail.at(-2)===h||PARENT[shown]===h&&h!==shown||shown.startsWith('yer/')&&h==='sonuc';
+  if(trail.at(-2)===h)trail.pop();else if(/^(yer|durak)\//.test(h)){if(trail.at(-1)!==h)trail.push(h)}else trail.splice(0,trail.length,h);
+  const y=back?spots[h]||0:0;shown=h;render();scrollTo(0,y);bar()});
+for(const a of document.querySelectorAll('#tabs a'))a.onclick=e=>{if(a.hash.slice(1)===location.hash.slice(1)){e.preventDefault();scrollTo({top:0,behavior:'smooth'})}};
 
 async function pixels(file){ // whole frame squeezed to 224x224, in halving steps so nothing aliases
   const url=URL.createObjectURL(file),img=new Image();img.src=url;await img.decode();
@@ -188,5 +202,5 @@ for(const i of ['#cam','#lib'])$(i).onchange=e=>{const f=e.target.files[0];e.tar
 
 D=await(await fetch('guide.json')).json();
 G=D.sights;G.thr=D.thr;FILES=D.files;Y=[...G,...D.yerler];for(const s of Y)byId[s.id]=s;
-X=make({byId,places:Y,H:D.harita,go,render:()=>render(),getPos,state,photo,story});
+X=make({byId,places:Y,H:D.harita,go,render:()=>render(),getPos,state,photo,story,credit,listen});state.city=load('rehber-sehir','M')==='P'?'P':'M';trail.push(shown);
 setup(D.metro);Object.defineProperty(D.metro,'date',{value:D.tarih,enumerable:false});ready=!(await missing()).length;render();

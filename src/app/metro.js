@@ -1,5 +1,5 @@
 // Offline metro map and route finder. Everything here works from guide.json; nothing is fetched.
-const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k.filter(x=>x!=null));return e};
+import {el,icon,item,foldBox} from './ui.js';
 const fold=(s)=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
 const RIDE=2.5,CHANGE=5; // minutes per stop and per change, a rough city average
 export const km=(a,b,c,d)=>Math.hypot((b-d)*Math.cos(a*Math.PI/180),a-c)*111.2;
@@ -36,7 +36,7 @@ export function near(c,lat,lon,n=2){
 }
 export const dkm=(d)=>d<1?`${Math.max(1,Math.round(d*10))*100} m`:`${d.toFixed(1).replace('.',',')} km`;
 
-export function map(c,sel,pick){
+export function map(c,sel,pick,miss){
   const cv=el('canvas',{className:'mmap',ariaLabel:'Metro haritası'});cv.setAttribute('role','img');
   const la=c.s.map(s=>s[2]),lo=c.s.map(s=>s[3]),cy=c===map.M?55.7539:59.934,cx=c===map.M?37.6208:30.335,k=Math.cos(cy*Math.PI/180);
   // the centre is stretched and the edges squeezed, so the dense middle stays readable
@@ -79,7 +79,7 @@ export function map(c,sel,pick){
     if(F.size===1){tx+=n[0]-o[0];ty+=n[1]-o[1];moved+=Math.hypot(n[0]-o[0],n[1]-o[1]);hold();ask()}
     else{const t=[...F].find(([k])=>k!==e.pointerId)[1],a=Math.hypot(o[0]-t[0],o[1]-t[1]),b=Math.hypot(n[0]-t[0],n[1]-t[1]);tx+=(n[0]-o[0])/2;ty+=(n[1]-o[1])/2;zoom(b/(a||1),(n[0]+t[0])/2,(n[1]+t[1])/2)}
     F.set(e.pointerId,n)};
-  cv.onpointerup=e=>{const p=at(e);F.delete(e.pointerId);if(moved<8&&!F.size){let b=-1,d=26;c.s.forEach((_,i)=>{const [x,y]=q(i),h=Math.hypot(x-p[0],y-p[1]);if(h<d){d=h;b=i}});if(b>=0)pick(b);else if(e.timeStamp-last<350)zoom(2,...p);last=e.timeStamp}};
+  cv.onpointerup=e=>{const p=at(e);F.delete(e.pointerId);if(moved<8&&!F.size){let b=-1,d=26;c.s.forEach((_,i)=>{const [x,y]=q(i),h=Math.hypot(x-p[0],y-p[1]);if(h<d){d=h;b=i}});if(b>=0)pick(b);else miss?.();if(b<0&&e.timeStamp-last<350)zoom(2,...p);last=e.timeStamp}};
   cv.onpointercancel=e=>F.delete(e.pointerId);
   cv.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.2:1/1.2,...at(e))};
   new ResizeObserver(()=>{const w=cv.clientWidth,h=cv.clientHeight;if(!w||(w===W&&h===H))return;const first=!W;W=w;H=h;dpr=Math.min(3,devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;if(first){fit();const S=sel();if(S.path)focus(S.path)}ask()}).observe(cv);
@@ -95,36 +95,38 @@ export function view(M,getPos){
     const k=MEM.city,c=M[k],out=el('div'),picks=el('div');let mp;
     const sel=()=>{const a=MEM.a[k],b=MEM.b[k],r=a!=null&&b!=null&&c.group[a]!==c.group[b]?route(c,a,b):null;return{a,b,r,legs:r?.legs,path:r?.legs.length?[...new Set(r.legs.flatMap(l=>l.st))]:null}};
     const S={v:sel()},update=(zoomTo)=>{S.v=sel();fields();steps();mp.ask();if(zoomTo&&S.v.path)mp.focus(S.v.path)};
-    const label=i=>`${c.s[i][0]}`;
+    const say=el('p',{className:'soft',role:'status',hidden:true});
     const field=(key,title)=>{
-      const i=MEM[key][k],inp=el('input',{type:'search',placeholder:'İstasyon adı yaz veya haritadan seç',ariaLabel:title,value:i!=null?c.s[i][1]:'',autocomplete:'off'}),list=el('div',{className:'sugg'});
+      const i=MEM[key][k],inp=el('input',{type:'search',placeholder:'İstasyon ara',value:i!=null?c.s[i][1]:'',autocomplete:'off'}),list=el('div',{className:'sugg'});
+      inp.onfocus=()=>inp.select();
       inp.oninput=()=>{const t=fold(inp.value.trim());if(!t){delete MEM[key][k];S.v=sel();steps();mp.ask();list.replaceChildren();return}
         const seen=new Set();list.replaceChildren(...c.s.map((s,i)=>i).filter(i=>fold(c.s[i][0]+' '+c.s[i][1]).includes(t)&&!seen.has(c.group[i])&&seen.add(c.group[i])).sort((a,b)=>fold(c.s[b][1]).startsWith(t)-fold(c.s[a][1]).startsWith(t)).slice(0,6).map(i=>opt(i,key,update)))};
-      return el('div',{},el('label',{},title,inp),i!=null?el('p',{className:'ruline picked',lang:'ru'},...lines(i),label(i)):null,list)};
+      return el('div',{className:'fld '+key},el('label',{},title,inp),i!=null?el('p',{className:'picked',lang:'ru'},...lines(i),c.s[i][0]):null,list)};
     const lines=i=>[...new Set(c.s.map((_,j)=>j).filter(j=>c.group[j]===c.group[i]).map(j=>c.line[j]))].map(li=>chip(c,li));
-    const opt=(i,key,done)=>{const shut=c.s[i][6];return el('button',{className:'row slim',disabled:!!shut,onclick:()=>{MEM[key][k]=i;done(true)}},el('span',{},el('b',{},...lines(i),c.s[i][1]),el('small',{lang:'ru',textContent:c.s[i][0]+(shut?' (kapalı)':'')})))};
-    const nearBtn=el('button',{className:'alt',textContent:'En yakın istasyondan başla',onclick:async e=>{const b=e.target;b.textContent='Konum alınıyor';try{const p=await getPos(),n=near(c,p.lat,p.lon,1)[0];if(n.d>30){b.textContent='Bu şehirde değilsin';return}MEM.a[k]=n.i;update(true);b.textContent=`${c.s[n.i][1]}, ${dkm(n.d)} uzakta`}catch{b.textContent='Konum alınamadı. Yeniden dene'}}});
-    const swap=el('button',{className:'alt',textContent:'Yönü değiştir',onclick:()=>{[MEM.a[k],MEM.b[k]]=[MEM.b[k],MEM.a[k]];update(true)}});
-    const fbox=el('div',{className:'card'}),fields=()=>fbox.replaceChildren(field('a','Nereden'),field('b','Nereye'),el('div',{className:'two even'},nearBtn,swap));
+    const opt=(i,key,done)=>{const shut=c.s[i][6],b=item({title:el('span',{},el('b',{},...lines(i),c.s[i][1]),el('small',{lang:'ru',textContent:c.s[i][0]+(shut?' (kapalı)':'')})),end:null,onclick:()=>{MEM[key][k]=i;done(true)}});b.disabled=!!shut;return b};
+    const tell=t=>{say.hidden=!t;say.textContent=t};
+    const nearBtn=el('button',{className:'round',ariaLabel:'En yakın istasyondan başla',onclick:async()=>{tell('Konum alınıyor.');try{const p=await getPos(),n=near(c,p.lat,p.lon,1)[0];if(n.d>30){tell('Telefon seni bu şehirde göstermiyor. İstasyonu yazarak seç.');return}MEM.a[k]=n.i;update(true);tell(`En yakın istasyon: ${c.s[n.i][1]}, ${dkm(n.d)} uzakta.`)}catch{tell('Konum alınamadı. Yeniden dene.')}}},icon('konum'));
+    const swap=el('button',{className:'round',ariaLabel:'Yönü değiştir',onclick:()=>{[MEM.a[k],MEM.b[k]]=[MEM.b[k],MEM.a[k]];update(true)}},icon('degis'));
+    const fbox=el('div',{className:'grow'}),fields=()=>fbox.replaceChildren(field('a','Nereden'),field('b','Nereye'));
     const sbox=el('div',{role:'status'}),steps=()=>{const {a,b,r}=S.v;sbox.replaceChildren();if(a==null||b==null)return;
       if(!r){sbox.append(el('p',{className:'card',textContent:c.group[a]===c.group[b]?'Başlangıç ve varış aynı istasyon.':'Bu iki istasyon arasında yol bulunamadı.'}));return}
       if(!r.legs.length){sbox.append(el('p',{className:'card',textContent:'Bu iki istasyon birbirine yaya geçidiyle bağlı. Trene binmeden yürüyebilirsin.'}));return}
       const n=r.legs.reduce((x,l)=>x+l.st.length-1,0);
-      sbox.append(el('div',{className:'card'},el('h2',{textContent:`Yaklaşık ${Math.max(5,Math.round(r.min/5)*5)} dakika, ${n} durak, ${r.legs.length>1?r.legs.length-1+' aktarma':'aktarmasız'}`}),
+      sbox.append(el('div',{className:'card'},el('div',{className:'sum'},...[[`~${Math.max(5,Math.round(r.min/5)*5)}`,'dakika'],[n,'durak'],[r.legs.length-1,'aktarma']].map(([a,b])=>el('div',{},el('b',{textContent:a}),el('small',{textContent:b})))),
         el('ol',{className:'steps'},...r.legs.map((L,j)=>{const x=L.st[0],y=L.st[L.st.length-1],h=heading(c,L),m=L.st.length-1;
           return el('li',{},j?r.legs[j-1].st.at(-1)===x?el('p',{className:'soft',textContent:'Aynı istasyonda diğer yöne giden trene geç.'}):el('p',{className:'soft'},'Aktarma: ',el('b',{lang:'ru',textContent:c.s[x][0]}),' istasyonuna yürü.'):null,
             el('p',{},chip(c,L.li),el('b',{lang:'ru',textContent:c.s[x][0]}),el('small',{textContent:c.s[x][1]})),
             el('p',{className:'soft'},h!=null?'Tabelada yön: ':'Halka hat. Sıradaki durak: ',el('b',{lang:'ru',textContent:c.s[h??L.st[1]][0]}),`. ${m} durak git, şurada in:`),
             el('p',{},el('b',{lang:'ru',textContent:c.s[y][0]}),el('small',{textContent:c.s[y][1]})))})),
-        el('p',{className:'soft',textContent:'Süre durak sayısından hesaplanan bir tahmindir.'})))};
-    mp=map(c,()=>S.v,i=>{const card=el('div',{className:'card'},el('p',{className:'ruline',lang:'ru'},...lines(i),el('b',{textContent:c.s[i][0]})),el('p',{className:'soft',textContent:c.s[i][1]+(c.s[i][6]?'. Onarım için kapalı.':'')}));
-      if(!c.s[i][6])card.append(el('div',{className:'two even'},...[['a','Buradan başla'],['b','Buraya git']].map(([q,t])=>el('button',{className:'alt',textContent:t,onclick:()=>{MEM[q][k]=i;picks.replaceChildren();update(true)}}))));picks.replaceChildren(card)});
+        el('p',{className:'foot',textContent:'Süre durak sayısından hesaplanan bir tahmindir.'})))};
+    mp=map(c,()=>S.v,i=>{const card=el('div',{className:'spot'},el('p',{},...lines(i),el('b',{lang:'ru',textContent:c.s[i][0]}),el('small',{textContent:c.s[i][1]+(c.s[i][6]?'. Onarım için kapalı.':'')})));
+      const shut=()=>picks.replaceChildren();if(c.s[i][6])card.append(el('button',{className:'alt',textContent:'Kapat',onclick:shut}));else card.append(el('div',{className:'two'},...[['a','Buradan başla','alt'],['b','Buraya git','go']].map(([q,t,k2])=>el('button',{className:k2,textContent:t,onclick:()=>{MEM[q][k]=i;shut();update(true)}}))));picks.replaceChildren(card)},()=>picks.replaceChildren());
     fields();steps();
     out.append(el('div',{className:'seg',role:'group',ariaLabel:'Şehir'},...[['M','Moskova'],['P','St. Petersburg']].map(([q,t])=>{const b=el('button',{textContent:t,onclick:()=>{MEM.city=q;paint()}});b.setAttribute('aria-pressed',q===k);return b})),
-      fbox,sbox,el('div',{className:'mwrap'},mp.cv,el('div',{className:'zoom'},el('button',{textContent:'+',ariaLabel:'Yakınlaştır',onclick:()=>mp.zoom(1.7)}),el('button',{textContent:'−',ariaLabel:'Uzaklaştır',onclick:()=>mp.zoom(1/1.7)}),el('button',{textContent:'Tümü',onclick:()=>mp.fit()}))),picks,
-      el('p',{className:'soft',textContent:'İki parmakla yakınlaştır, istasyona dokun. Harita gerçek konumlara yakındır ama ölçekli değildir.'}),
-      el('h2',{textContent:'Hatlar'}),el('ul',{className:'lines'},...c.h.map((l,li)=>el('li',{},chip(c,li),el('span',{textContent:l.a})))),
-      el('h2',{textContent:'Bilmen iyi olur'}),...c.n.map(t=>el('p',{className:'card',textContent:t})),el('p',{className:'soft',textContent:`İstasyon bilgileri ${M.date||''} tarihli. Kapanışlar değişebilir.`}));
+      el('div',{className:'card trip2'},fbox,el('div',{className:'side'},nearBtn,swap)),say,sbox,el('div',{className:'mwrap'},mp.cv,el('div',{className:'tools'},el('div',{className:'pad'},...[['sigdir','Hepsini sığdır',()=>mp.fit()],['arti','Yakınlaştır',()=>mp.zoom(1.7)],['eksi','Uzaklaştır',()=>mp.zoom(1/1.7)]].map(([i,l,f])=>el('button',{ariaLabel:l,onclick:f},icon(i))))),picks),
+      el('p',{className:'foot',textContent:'Seçmek için haritada bir istasyona dokun. Harita ölçekli değildir.'}),
+      foldBox('Hatlar',`${c.h.length} hat`,el('ul',{className:'lines'},...c.h.map((l,li)=>el('li',{},chip(c,li),el('span',{textContent:l.a}))))),
+      foldBox('Bilmen iyi olur','Ücret, saatler ve kapanışlar',...c.n.map(t=>el('p',{textContent:t}))),el('p',{className:'foot',textContent:`İstasyon bilgileri ${M.date||''} tarihli. Kapanışlar değişebilir.`}));
     root.replaceChildren(out);
   };
   paint();return root;
