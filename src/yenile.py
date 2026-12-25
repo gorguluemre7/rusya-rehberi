@@ -3,7 +3,13 @@
 import json,sys,os,shutil,hashlib,glob
 SRC=os.path.dirname(os.path.abspath(__file__));DOCS=os.path.join(SRC,'..','docs');os.makedirs(DOCS+'/h',exist_ok=True)
 D=json.load(open(DOCS+'/guide.json'));H=D.get('harita',{})
-D['yerler']=[dict(id=i,city=c,tr=t,ru=r,lat=a,lon=o,year='',text=x,look=[],note=n) for i,c,t,r,a,o,x,n in json.load(open(SRC+'/yerler.json'))]
+F=json.load(open(SRC+'/yer_foto.json'));at={s['id']:n for n,s in enumerate(D['sights'])};D['yerler']=[]
+for i,c,t,r,a,o,x,l,n in json.load(open(SRC+'/yerler.json')):
+    f=dict(F.get(i,{}));s=dict(id=i,city=c,tr=t,ru=r,lat=a,lon=o,year='',text=x,look=l,note=n);known=f.pop('tani',False);s.update(f)
+    # places with fingerprints keep their slot in sights: refs and text vectors point to it
+    if known:D['sights'][at[i]]=s
+    else:D['yerler'].append(s)
+assert all('tr' in s for s in D['sights'])
 ids=[s['id'] for s in D['sights']+D['yerler']];assert len(ids)==len(set(ids))
 for a in sys.argv[1:]:
     k,p=a.split('=',1);b=open(p,'rb').read();H[k]=dict(files=[])

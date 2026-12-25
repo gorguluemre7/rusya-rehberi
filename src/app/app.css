@@ -77,3 +77,9 @@ select{display:block;width:100%;font:inherit;padding:12px;border-radius:12px;bor
 .pin.opt{border-style:dashed}.pin.small{width:20px;height:20px;font-size:12px}
 .me{width:20px;height:20px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 5px #1a73e855}
 .alt.link{text-align:center;text-decoration:none}.gap{margin:0 0 12px}.pad{padding:20px}
+.hero.small{margin:0 0 10px;max-height:190px}
+.dtag{padding:4px 9px;border-radius:12px;background:var(--card);color:var(--go);border:1.5px solid var(--go);font:700 13px/1.2 -apple-system,system-ui,sans-serif;white-space:nowrap}
+.turn{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:8px;background:#f2c14e;color:#14211c;border:2px solid #14211c;font:700 13px/1 -apple-system,system-ui,sans-serif}
+.turns{list-style:none;padding:0;margin:0 0 14px}.turns li{display:flex;gap:12px;align-items:flex-start;margin:0;padding:10px 0;border-top:1px solid var(--line)}
+.tbody{flex:1;min-width:0;padding:0;text-align:left;min-height:44px}.tbody b,.tbody small{display:block;overflow-wrap:anywhere}.way small{display:block;color:var(--soft);font-size:15px;line-height:1.4}.way small.mk{color:var(--ink)}
+.ride{border-top:1px solid var(--line);padding-top:10px}

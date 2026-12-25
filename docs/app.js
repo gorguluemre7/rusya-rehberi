@@ -88,16 +88,19 @@ function metroNear(s){
     el('span',{},el('b',{textContent:c.s[x.i][1]}),el('small',{},el('span',{lang:'ru',textContent:c.s[x.i][0]}),`, kuş uçuşu ${dkm(x.d)}. Yol tarifi için dokun`)))));
 }
 let talking=false;
+// photo and text of a place, shared by its own card and the plan stop
+const photo=s=>s.img?[el('img',{className:'hero',src:'d/'+s.img,alt:s.tr,onerror:e=>e.target.replaceWith(el('p',{className:'card soft',textContent:'Bu yerin fotoğrafı henüz telefona inmemiş. İnternet varken Rehber ekranındaki “Eksik dosyaları indir” düğmesine dokun.'}))}),el('p',{className:'credit',textContent:`Fotoğraf: ${s.credit}`})]:[];
+const story=s=>[s.note?el('p',{className:'card warn',textContent:s.note}):null,...s.text.map(t=>el('p',{textContent:t})),s.look.length?el('h2',{textContent:'Yakından bak'}):null,s.look.length?el('ul',{},...s.look.map(t=>el('li',{textContent:t}))):null,
+  s.img?null:el('p',{className:'soft',textContent:'Bu yer için açık lisanslı, uygun bir fotoğraf bulunamadı.'})].filter(Boolean);
 function detail(s){
   const say=el('button',{className:'alt',textContent:'Sesli dinle',onclick:()=>{
     if(talking){speechSynthesis.cancel();talking=false;say.textContent='Sesli dinle';return}
     const u=new SpeechSynthesisUtterance([s.tr,...s.text,...s.look,s.note].join(' '));u.lang='tr-TR';
     const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('tr'));if(v)u.voice=v;
     u.onend=u.onerror=()=>{talking=false;say.textContent='Sesli dinle'};talking=true;say.textContent='Durdur';speechSynthesis.speak(u)}});
-  return [s.tr,[s.img?el('img',{className:'hero',src:'d/'+s.img,alt:s.tr}):null,s.img?el('p',{className:'credit',textContent:`Fotoğraf: ${s.credit}`}):null,
+  return [s.tr,[...photo(s),
     el('p',{className:'ru',lang:'ru',textContent:s.ru}),el('p',{className:'soft',textContent:[CITY[s.city],s.year,dist(s)].filter(Boolean).join(', ')}),
-    'speechSynthesis' in window?say:null,s.note?el('p',{className:'card warn',textContent:s.note}):null,
-    ...s.text.map(t=>el('p',{textContent:t})),s.look.length?el('h2',{textContent:'Yakından bak'}):null,s.look.length?el('ul',{},...s.look.map(t=>el('li',{textContent:t}))):null,s.img?null:el('p',{className:'soft',textContent:'Bu yerin fotoğrafı yok. Fotoğrafla tanıma bu yeri henüz bulamaz.'}),metroNear(s),...X.placeBits(s)].filter(Boolean)];
+    'speechSynthesis' in window?say:null,...story(s),G.includes(s)?null:el('p',{className:'soft',textContent:'Fotoğrafla tanıma bu yeri bulamaz.'}),metroNear(s),...X.placeBits(s)].filter(Boolean)];
 }
 function result(){
   const r=lastResult;if(!r){go('');return home()}
@@ -147,8 +150,8 @@ function info(){
     el('h2',{textContent:'Bilmen iyi olur'}),...D.notlar.map(([b,t])=>el('div',{className:'card'},el('h2',{textContent:b}),el('p',{textContent:t}))),el('p',{className:'soft',textContent:`Son kontrol: ${D.tarih}. Kurallar değişebilir.`})]];
 }
 const credits=()=>['Fotoğraf kaynakları',[el('p',{textContent:'Fotoğraflar Wikimedia Commons’tan alındı ve küçültüldü. Her biri kendi açık lisansıyla kullanılıyor.'}),
-  el('ul',{},...G.map(s=>el('li',{},s.tr+': ',el('a',{href:s.src,textContent:s.credit})))),
-  el('p',{className:'soft',textContent:'Sokak haritası: © OpenStreetMap katkıcıları (ODbL), Protomaps karolarıyla ('+D.haritaTarih+'). Çizim: Leaflet, protomaps-leaflet ve PMTiles (BSD). Metro istasyonlarının temel verisi: metrostations (MIT), güncellenerek kullanıldı. Tanıma modeli: OpenCLIP ViT-B/16 (LAION-400M). Çalıştırma: ONNX Runtime Web. İkisi de MIT lisanslıdır.'})]];
+  el('ul',{},...Y.filter(s=>s.img).map(s=>el('li',{},s.tr+': ',el('a',{href:s.src,textContent:s.credit})))),
+  el('p',{className:'soft',textContent:'Sokak haritası: © OpenStreetMap katkıcıları (ODbL), Protomaps karolarıyla ('+D.haritaTarih+'). Yürüyüş yolları: Overture Maps, OpenStreetMap verisiyle (ODbL). Çizim: Leaflet, protomaps-leaflet ve PMTiles (BSD). Metro istasyonlarının temel verisi: metrostations (MIT), güncellenerek kullanıldı. Tanıma modeli: OpenCLIP ViT-B/16 (LAION-400M). Çalıştırma: ONNX Runtime Web. İkisi de MIT lisanslıdır.'})]];
 
 function render(){
   if('speechSynthesis' in window)speechSynthesis.cancel();talking=false;X.leave();
@@ -185,5 +188,5 @@ for(const i of ['#cam','#lib'])$(i).onchange=e=>{const f=e.target.files[0];e.tar
 
 D=await(await fetch('guide.json')).json();
 G=D.sights;G.thr=D.thr;FILES=D.files;Y=[...G,...D.yerler];for(const s of Y)byId[s.id]=s;
-X=make({byId,places:Y,H:D.harita,go,render:()=>render(),getPos,state});
+X=make({byId,places:Y,H:D.harita,go,render:()=>render(),getPos,state,photo,story});
 setup(D.metro);Object.defineProperty(D.metro,'date',{value:D.tarih,enumerable:false});ready=!(await missing()).length;render();
