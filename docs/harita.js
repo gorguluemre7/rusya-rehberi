@@ -43,14 +43,15 @@ export const loadLibs=()=>libs??=(async()=>{
 
 // pins: [{lat,lon,label,cls,title,pick}]   lines: [{pts:[[lat,lon]...],walk,dim,label,pick}] solid when it follows real streets, dashed otherwise
 // turns: [{lat,lon,label}] numbered corners of the route being read   focus: points to fit instead of all pins
-export async function mount(box,{H,area,pins,lines=[],turns=[],focus,pos,onTap}){
+// pins[].face(element) dresses the pin and may be called again   inset(): height in pixels covered at the top and the bottom
+export async function mount(box,{H,area,pins,lines=[],turns=[],focus,pos,inset,onTap}){
   await loadLibs();if(!box.isConnected)return null;
   const L=window.L,dark=matchMedia('(prefers-color-scheme: dark)').matches,p=await pack(H,area);if(!box.isConnected)return null;
   const m=L.map(box,{zoomControl:false,minZoom:10,maxZoom:18,attributionControl:true});
   m.attributionControl.setPrefix('');
   m.setView(CENTER[area].slice(0,2),CENTER[area][2]);
   if(p)window.protomapsL.leafletLayer({url:p,flavor:dark?'dark':'light',lang:'ru',maxDataZoom:15,devicePixelRatio:Math.min(2,devicePixelRatio||1),attribution:'© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>, Protomaps'}).addTo(m);
-  const col=dark?'#4cc39f':'#0c5f4a',tags=[];
+  const col=dark?'#55cda7':'#0b6249',tags=[];
   for(const l of lines){if(l.pts.length<2)continue;
     if(l.walk)L.polyline(l.pts,{color:dark?'#101916':'#fff',weight:l.dim?6:9,opacity:l.dim?.5:.9,interactive:false}).addTo(m);
     L.polyline(l.pts,{color:col,weight:l.walk?(l.dim?3:5):3,opacity:l.dim?.4:l.walk?.95:.75,dashArray:l.walk?null:'3 9',interactive:false}).addTo(m);
@@ -63,13 +64,17 @@ export async function mount(box,{H,area,pins,lines=[],turns=[],focus,pos,onTap})
   const tidy=()=>{const put=[];for(const [g,p] of tags){const b=L.latLngBounds(p),s=m.latLngToContainerPoint(b.getNorthWest()).distanceTo(m.latLngToContainerPoint(b.getSouthEast())),c=m.latLngToContainerPoint(g.getLatLng());
     if(s>60&&!put.some(q=>Math.abs(q.x-c.x)<66&&Math.abs(q.y-c.y)<28)){put.push(c);g.addTo(m)}else g.remove()}};
   for(const q of pins){
-    const e=document.createElement('span');e.className='pin '+(q.cls||'');e.textContent=q.label;
+    const e=document.createElement('span');q.face(e);
     L.marker([q.lat,q.lon],{icon:L.divIcon({className:'pinbox',html:e,iconSize:[44,44],iconAnchor:[22,22]}),title:q.title,alt:q.title,zIndexOffset:q.z||0}).on('click',q.pick).addTo(m);
   }
   for(const q of turns){const e=document.createElement('span');e.className='turn';e.textContent=q.label;L.marker([q.lat,q.lon],{icon:L.divIcon({className:'pinbox',html:e,iconSize:[28,28],iconAnchor:[14,14]}),interactive:false,zIndexOffset:900}).addTo(m)}
   let me;const setPos=(q)=>{me?.remove();if(q)me=L.marker([q.lat,q.lon],{icon:L.divIcon({className:'pinbox',html:'<span class="me"></span>',iconSize:[24,24],iconAnchor:[12,12]}),interactive:false,zIndexOffset:2000}).addTo(m)};setPos(pos);
-  const fit=()=>{if(focus?.length>1)m.fitBounds(focus,{padding:[40,40],maxZoom:18});else if(pins.length>1)m.fitBounds(pins.map(q=>[q.lat,q.lon]),{padding:[34,34],maxZoom:16});else if(pins.length)m.setView([pins[0].lat,pins[0].lon],16)};
-  fit();tidy();m.on('zoomend',tidy);m.on('click',e=>onTap?.(e.latlng.lat,e.latlng.lng));
+  let ready=false; // the first placement must not animate: a running zoom would swallow the move to a chosen pin
+  const room=()=>{const i=inset?.()||{top:0,bottom:0};return{paddingTopLeft:[36,i.top+26],paddingBottomRight:[62,i.bottom+34]}};
+  const to=(lat,lon,z=Math.max(16,m.getZoom()))=>{const i=inset?.()||{top:0,bottom:0};m.setView(m.unproject(m.project([lat,lon],z).add([0,(i.bottom-i.top)/2]),z),z,{animate:!m._animatingZoom&&ready})};
+  const fit=animate=>{if(focus?.length>1)m.fitBounds(focus,{...room(),maxZoom:18,animate});else if(pins.length>1)m.fitBounds(pins.map(q=>[q.lat,q.lon]),{...room(),maxZoom:16,animate});else if(pins.length)to(pins[0].lat,pins[0].lon,16)};
+  fit(false);tidy();m.on('zoomend',tidy);m.on('click',e=>onTap?.(e.latlng.lat,e.latlng.lng));
+  setTimeout(()=>ready=true);
   const ro=new ResizeObserver(()=>m.invalidateSize());ro.observe(box);
-  return {fit,setPos,base:!!p,to:(lat,lon,z)=>m.setView([lat,lon],z||Math.max(16,m.getZoom())),zoom:d=>m.setZoom(m.getZoom()+d),kill:()=>{ro.disconnect();m.stop();m._animatingZoom=false;m.remove()}};
+  return {fit,setPos,base:!!p,to,zoom:d=>m.setZoom(m.getZoom()+d),kill:()=>{ro.disconnect();m.stop();m._animatingZoom=false;m.remove()}};
 }

@@ -1,10 +1,10 @@
 // The personal day plan and the street map screen. The plan comes from a file the person picks and stays in this phone's storage.
 import {packState,packDownload,packDelete,mount,AREA,areaOf} from './harita.js';
 import {km,dkm} from './metro.js';
+import {el,icon,group,item,thumb,act,foldBox} from './ui.js';
 const PLAN='rehber-plan',MARK='rehber-durum',SEEN='rehber-gezilen',KEEP=['rehber-adresler','rehber-kur'];
-export const STATES={gezdim:['✓','Gezdim'],disaridan:['◐','Dışarıdan gördüm'],atladim:['✕','Atladım'],sonra:['↷','Sonra']};
+export const STATES={gezdim:['tamam','Gezdim','✓'],disaridan:['gor','Dışarıdan gördüm','◐'],atladim:['kapat','Atladım','✕'],sonra:['sonra','Sonra','↷']};
 const KIND={gezi:'Ziyaret',mola:'Mola',ulasim:'Ulaşım',bilgi:'Hazırlık'},HOW={yuru:'Yürüyüş',metro:'Metro',otobus:'Otobüs',tren:'Tren',arac:'Araç'};
-const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k.filter(x=>x!=null));return e};
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},write=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const str=(v,n=600)=>typeof v==='string'?v.slice(0,n):'';
 
@@ -31,7 +31,7 @@ function clean(j,byId){
     })}});
   return {format:j.format,v:1,ad:str(j.ad,80)||'Gezi planı',gunler};
 }
-export function make({byId,places,H,go,render,getPos,state,photo,story}){
+export function make({byId,places,H,go,render,getPos,state,photo,story,credit,listen}){
   let P=read(PLAN,null);
   try{if(P)P=clean(P,byId)}catch{P=null}
   const marks=()=>read(MARK,{}),seen=()=>read(SEEN,{});
@@ -51,7 +51,9 @@ export function make({byId,places,H,go,render,getPos,state,photo,story}){
     return [ride?HOW[d.nasil]:'',w?`${ride?'toplam ':''}${mt(w)} yürüyüş${ride?'':', '+mins(w)}`:d.yol[0].tur==='ic'?'Kremlin içinde yürüyüş':''].filter(Boolean).join(', ')};
   // the stop a route starts from: the nearest earlier one with a place on the map
   const before=(g,n)=>{for(let i=n-1;i>=0;i--)if(where(g.duraklar[i]))return g.duraklar[i];return null};
-  const badge=id=>{const s=STATES[marks()[id]];return s?el('span',{className:'mark '+marks()[id],textContent:s[0],title:s[1],ariaLabel:s[1]}):null};
+  // the numbered circle of a stop, or its mark once the person has set one
+  const dot=(d,no)=>{const k=marks()[d.id],s=STATES[k];if(!s)return el('span',{className:'mark'+(no?d.istege?' opt':'':' dot'),textContent:no||''});
+    const e=el('span',{className:'mark '+k,title:s[1]},icon(s[0]));e.setAttribute('role','img');e.setAttribute('aria-label',s[1]);return e};
 
   function readFile(f,say){
     f.text().then(t=>{
@@ -68,42 +70,46 @@ export function make({byId,places,H,go,render,getPos,state,photo,story}){
     }).catch(e=>say(e instanceof SyntaxError?'Dosya okunamadı. Doğru dosyayı seçtiğinden emin ol.':e.name==='QuotaExceededError'?'Telefonda yer kalmadığı için kaydedilemedi.':e.message,false));
   }
   const chooser=(label,cls,msg)=>{
-    const i=el('input',{type:'file',accept:'.json,application/json',hidden:true}),b=el('button',{className:cls,textContent:label,onclick:()=>i.click()});
+    const i=el('input',{type:'file',accept:'.json,application/json',hidden:true}),b=cls==='item'?item({lead:'indir',title:label,sub:'Yedek dosyasını seç',onclick:()=>i.click()}):el('button',{className:cls,textContent:label,onclick:()=>i.click()});
     i.onchange=()=>{const f=i.files[0];i.value='';if(f)readFile(f,(t,ok)=>{V.msg=t;if(ok)render();else msg.textContent=t})};
     return el('div',{},b,i);
   };
   const takeMsg=()=>{const t=V.msg;V.msg='';return t||''};
 
+  const RIDE={yuru:'yuru',metro:'metro',otobus:'otobus',tren:'tren',arac:'arac'};
   function stopRow(d,no){
-    return el('button',{className:'row slim stop'+(d.istege?' opt':''),onclick:()=>go('durak/'+d.id)},
-      el('span',{className:'no',textContent:no||'·'}),el('span',{className:'grow'},el('b',{textContent:(d.saat?d.saat+'  ':'')+d.ad}),d.ru?el('small',{lang:'ru',textContent:d.ru}):null,
-        el('small',{textContent:[d.tur!=='gezi'?KIND[d.tur]:'',how(d),d.istege?'İsteğe bağlı':'',d.sure].filter(Boolean).join(', ')})),badge(d.id));
+    const s=byId[d.yer],w=how(d);
+    return [w?el('div',{className:'way-in'},icon(RIDE[d.nasil]||'yuru'),el('span',{textContent:w})):null,
+      el('button',{className:'stop'+(d.tur!=='gezi'?' quiet':''),onclick:()=>go('durak/'+d.id)},el('time',{textContent:d.saat}),dot(d,no),
+        el('span',{},el('b',{textContent:d.ad}),d.ru?el('small',{lang:'ru',textContent:d.ru}):null,el('small',{textContent:[d.istege?'İsteğe bağlı':'',d.sure].filter(Boolean).join(', ')})),
+        s?.img?thumb(s):null)];
   }
-  const total=g=>{const w=g.duraklar.reduce((a,d)=>a+walked(d.yol),0);return w?el('p',{className:'soft',textContent:`Duraklar arasında toplam ${mt(w)} yürüyüş var, isteğe bağlı duraklar dahil. Otelden ilk durağa giden yol ve içeride gezilen mesafe sayılmaz.`}):null};
+  const total=g=>g.duraklar.reduce((a,d)=>a+walked(d.yol),0);
   const number=g=>{let n=0;const o={};for(const d of g.duraklar)if(where(d))o[d.id]=++n;return o};
   function planView(){
     const msg=el('p',{className:'soft',role:'status',textContent:takeMsg()});
-    if(!P)return ['Plan',[el('div',{className:'card'},el('h2',{textContent:'Gezi planını yükle'}),el('p',{textContent:'Plan dosyanı bir kez seç. Yalnızca bu telefona kaydedilir, siteye ya da internete gönderilmez.'}),chooser('Plan yükle','go',msg),msg)]];
-    const i=pickDay(),g=P.gunler[i],[a,b]=count(g),no=number(g),all=P.gunler.reduce((s,x)=>{const c=count(x);return[s[0]+c[0],s[1]+c[1]]},[0,0]);
+    if(!P)return ['Plan',[el('div',{className:'card'},el('h2',{textContent:'Gezi planını yükle'}),el('p',{className:'soft',textContent:'Plan dosyanı bir kez seç. Yalnızca bu telefona kaydedilir, siteye ya da internete gönderilmez.'}),chooser('Plan yükle','go',msg),msg)]];
+    const i=pickDay(),g=P.gunler[i],[a,b]=count(g),no=number(g),w=total(g),all=P.gunler.reduce((s,x)=>{const c=count(x);return[s[0]+c[0],s[1]+c[1]]},[0,0]);
     const chips=el('div',{className:'days',role:'group',ariaLabel:'Gün'},...P.gunler.map((x,k)=>{const c=el('button',{onclick:()=>{V.day=k;render()}},el('b',{textContent:+x.tarih.slice(8)}),el('small',{textContent:new Date(x.tarih+'T12:00').toLocaleDateString('tr-TR',{weekday:'short'})}));c.setAttribute('aria-pressed',k===i);return c}));
     requestAnimationFrame(()=>{const c=chips.children[i];if(c)chips.scrollLeft=c.offsetLeft-chips.clientWidth/2+c.clientWidth/2});
-    return ['Plan',[chips,el('h2',{textContent:day(g.tarih)}),g.ad?el('p',{textContent:g.ad}):null,
-      el('div',{className:'prog'},el('progress',{max:b||1,value:a}),el('small',{textContent:`Bugün ${a}/${b}, gezi boyunca ${all[0]}/${all[1]}`})),
-      el('button',{className:'alt',textContent:'Bu günü haritada göster',onclick:()=>{V.src='gun';V.area='';V.sel=V.leg=null;go('harita')}}),
-      total(g),g.not?el('p',{className:'card soft',textContent:g.not}):null,...g.duraklar.map(d=>stopRow(d,no[d.id])),
-      el('p',{className:'soft',textContent:'İsteğe bağlı duraklar, molalar ve ulaşım ilerlemeye sayılmaz.'}),msg,chooser('Yeni plan dosyası yükle','alt',msg)].filter(Boolean)];
+    return ['Plan',[chips,el('div',{className:'day'},el('h2',{textContent:day(g.tarih)}),el('p',{textContent:g.ad})),
+      el('div',{className:'prog'},el('progress',{max:b||1,value:a,ariaLabel:'Bugünkü ilerleme'}),el('div',{},el('span',{textContent:`${a}/${b} yer gezildi`}),el('span',{textContent:`Gezi boyunca ${all[0]}/${all[1]}`}))),
+      g.duraklar.some(where)?el('button',{className:'alt',onclick:()=>{V.src='gun';V.area='';V.sel=V.leg=null;go('harita')}},icon('harita'),'Bu günü haritada göster'):null,
+      g.not?el('p',{className:'note',textContent:g.not}):null,el('div',{className:'trip'},...g.duraklar.flatMap(d=>stopRow(d,no[d.id]))),
+      el('p',{className:'foot',textContent:(w?`Duraklar arasında toplam ${mt(w)} yürüyüş var, isteğe bağlı duraklar dahil. Otelden ilk durağa giden yol ve içeride gezilen mesafe sayılmaz. `:'')+'İsteğe bağlı duraklar, molalar ve ulaşım ilerlemeye katılmaz.'}),msg,chooser('Yeni plan dosyası yükle','text',msg)]];
   }
-  const links=(w,name)=>el('div',{},el('div',{className:'two even'},...[['Yandex Haritalar’da aç',`https://yandex.com/maps/?pt=${w.lon},${w.lat}&z=17&l=map`],['Google Maps’te aç',`https://www.google.com/maps/search/?api=1&query=${w.lat},${w.lon}`]].map(([t,h])=>el('a',{className:'alt link',href:h,target:'_blank',rel:'noopener',textContent:t,ariaLabel:`${name}: ${t}`}))),el('p',{className:'soft',textContent:'Bu iki bağlantı internet ister.'}));
-  const buttons=(d,after)=>{const id=d.id,set=d.tur==='gezi'?Object.entries(STATES):[['gezdim',['✓','Tamam']],['atladim',STATES.atladim]];const box=el('div',{className:'states'});const fill=()=>box.replaceChildren(...set.map(([k,[i,t]])=>{const b=el('button',{onclick:()=>{setMark(id,k);fill();after?.()}},el('span',{className:'mark '+k,textContent:i}),t);b.setAttribute('aria-pressed',marks()[id]===k);return b}));fill();return box};
+  const yandex=w=>`https://yandex.com/maps/?pt=${w.lon},${w.lat}&z=17&l=map`;
+  const links=(w,name)=>el('section',{},el('h2',{textContent:'İnternet varsa'}),el('div',{className:'two'},...[['Yandex',yandex(w)],['Google',`https://www.google.com/maps/search/?api=1&query=${w.lat},${w.lon}`]].map(([t,h])=>{const a=el('a',{className:'alt',href:h,target:'_blank',rel:'noopener',ariaLabel:`${name}: ${t} haritasında aç`},icon('disari'),t+' harita');return a})));
+  const buttons=(d,after)=>{const id=d.id,set=d.tur==='gezi'?Object.entries(STATES):[['gezdim',['tamam','Tamam']],['atladim',STATES.atladim]];const box=el('div',{className:'states',role:'group',ariaLabel:'Durum'});const fill=()=>box.replaceChildren(...set.map(([k,[i,t]])=>{const b=el('button',{className:k,onclick:()=>{setMark(id,k);fill();after?.()}},icon(i),t);b.setAttribute('aria-pressed',marks()[id]===k);return b}));fill();return box};
   function nextLine(g,n){
-    const d=g.duraklar[n],x=g.duraklar[n+1];if(!x)return null;const a=where(d),b=where(x);
-    return el('button',{className:'row slim stop',onclick:()=>go('durak/'+x.id)},el('span',{},el('small',{textContent:'Sıradaki durak'}),el('b',{textContent:(x.saat?x.saat+'  ':'')+x.ad}),
-      el('small',{textContent:x.yol.length?how(x):[x.nasil?HOW[x.nasil]:'',a&&b?`kuş uçuşu ${dkm(km(a.lat,a.lon,b.lat,b.lon))}`:''].filter(Boolean).join(', ')})));
+    const d=g.duraklar[n],x=g.duraklar[n+1];if(!x)return null;const a=where(d),b=where(x),s=byId[x.yer];
+    return el('section',{},el('h2',{textContent:'Sıradaki durak'}),group(item({lead:s?.img?thumb(s):'yer',title:(x.saat?x.saat+'  ':'')+x.ad,onclick:()=>go('durak/'+x.id),
+      sub:x.yol.length?how(x):[x.nasil?HOW[x.nasil]:'',a&&b?`kuş uçuşu ${dkm(km(a.lat,a.lon,b.lat,b.lon))}`:''].filter(Boolean).join(', ')})));
   }
   const ruTag=t=>el('span',{lang:'ru',textContent:t}),named=([ru,tr])=>ru?el('b',{},tr+' (',ruTag(ru),')'):el('b',{textContent:tr});
   // directions to a stop; no: running number shared with the corner marks on the map, onStep: centre the map on a corner
-  function wayCard(d,from,onStep){
-    let no=0;const box=el('div',{className:'card way'},el('h2',{textContent:'Buraya nasıl gidilir'}),from?el('p',{className:'soft',textContent:`Başlangıç: ${from.ad}`}):null);
+  function wayText(d,from,onStep){
+    let no=0;const box=el('div',{className:'way'},from?el('p',{className:'soft',textContent:`Başlangıç: ${from.ad}`}):null);
     d.yol.forEach((l,n)=>{const last=n===d.yol.length-1,to=l.hedef||(last?null:d.yol[n+1].binis);
       if(l.tur==='metro')box.append(el('p',{className:'ride'},el('b',{textContent:'Metro: '}),named(l.binis||['','']),' istasyonundan bin, ',named(l.inis||['','']),' istasyonunda in.',el('small',{textContent:`${l.hat.length>1?`Hat ${l.hat[0]}, sonra aktarmayla ${l.hat.slice(1).join(', ')}`:`Hat ${l.hat[0]||''}`}. Yolda ${l.dk?`yaklaşık ${l.dk} dk`:'geçen süre bilinmiyor'}. Ayrıntılı yol için Metro ekranını kullan.`})));
       else if(l.tur==='otobus')box.append(el('p',{className:'ride'},el('b',{textContent:'Otobüsle gidilir. '}),'Haritadaki kesikli çizgi otobüsün gerçek yolu değildir. Hat numarası için durağın notuna bak.'));
@@ -118,28 +124,30 @@ export function make({byId,places,H,go,render,getPos,state,photo,story}){
     if(d.yol.at(-1).tur!=='ic')box.append(el('p',{},el('b',{textContent:'Varış: '}),d.ad));
     return box;
   }
-  const wayNote=()=>el('p',{className:'soft',textContent:'Rota sokak verisinden önceden hesaplandı. Kapalı geçit, çalışma ya da kar görürsen haritadaki sokakları izle. Tanınacak yerler harita verisinden alındı, dükkânlar değişmiş olabilir.'});
+  const wayNote=()=>el('p',{className:'foot',textContent:'Rota sokak verisinden önceden hesaplandı. Kapalı geçit, çalışma ya da kar görürsen haritadaki sokakları izle. Tanınacak yerler harita verisinden alındı, dükkânlar değişmiş olabilir.'});
   function stopView(id){
     const f=find(id);if(!f)return planView();const {g,i,n,d}=f,w=where(d),s=byId[d.yer];V.day=i;
     const from=before(g,n),show=leg=>{V.src='gun';V.area=areaS(d);V.sel=leg?null:d.id;V.leg=leg?d.id:null;V.filter='hepsi';go('harita')};
-    return [d.ad,[...(s?photo(s):[]),d.ru?el('p',{className:'ru',lang:'ru',textContent:d.ru}):null,
-      el('p',{className:'soft',textContent:[day(g.tarih),d.saat,d.sure,KIND[d.tur],d.istege?'isteğe bağlı':''].filter(Boolean).join(', ')}),
-      buttons(d),d.not?el('p',{className:'card',textContent:d.not}):null,d.bilet?el('div',{className:'card'},el('h2',{textContent:'Bilet'}),el('p',{textContent:d.bilet})):null,
-      d.alt.length?el('div',{className:'card'},el('h2',{textContent:'İçeride'}),el('ul',{},...d.alt.map(t=>el('li',{textContent:t})))):null,
+    const acts=[d.yol.length?act('yuru','Yol tarifi',()=>show(true),'main'):null,w?act('yer','Haritada',()=>show(false),d.yol.length?'':'main'):null,s?listen(s):null].filter(Boolean);
+    return [d.ad,[photo(s),el('h1',{className:'lt',textContent:d.ad}),d.ru?el('p',{className:'ru',lang:'ru',textContent:d.ru}):null,
+      el('p',{className:'meta',textContent:[day(g.tarih),d.saat,d.sure,d.tur!=='gezi'?KIND[d.tur]:'',d.istege?'isteğe bağlı':''].filter(Boolean).join(', ')}),
+      acts.length?el('div',{className:'acts'},...acts):null,buttons(d),
+      d.not?el('p',{className:'note',textContent:d.not}):null,d.bilet?el('div',{className:'card'},el('h2',{textContent:'Bilet'}),el('p',{textContent:d.bilet})):null,
+      d.alt.length?foldBox('İçeride görülecekler',`${d.alt.length} başlık`,el('ul',{},...d.alt.map(t=>el('li',{textContent:t})))):null,
+      d.yol.length?foldBox('Buraya nasıl gidilir',how(d),wayText(d,from),wayNote()):null,
       ...(s?story(s):[]),
-      d.yol.length?wayCard(d,from):null,
-      d.yol.length?el('button',{className:'go',textContent:'Yolu haritada göster',onclick:()=>show(true)}):null,d.yol.length?wayNote():null,
-      w?el('button',{className:d.yol.length?'alt':'go',textContent:'Haritada göster',onclick:()=>show(false)}):el('p',{className:'soft',textContent:'Bu durağın doğrulanmış konumu yok, bu yüzden haritada görünmez.'}),
-      nextLine(g,n),w?links(w,d.ad):null].filter(Boolean)];
+      w?null:el('p',{className:'soft',textContent:'Bu durağın doğrulanmış konumu yok, bu yüzden haritada görünmez.'}),
+      nextLine(g,n),w?links(w,d.ad):null,s?credit(s):null]];
   }
 
+  const done=s=>{const m=marks();return !!seen()[s.id]||(P?.gunler||[]).some(x=>x.duraklar.some(d=>d.yer===s.id&&['gezdim','disaridan'].includes(m[d.id])))};
   let live=null;
   const leave=()=>{live?.kill();live=null};
   function mapView(){
     const useDay=!!P&&V.src==='gun',g=useDay?P.gunler[pickDay()]:null,no=g?number(g):{};
-    const m=marks(),sv=seen(),done=s=>sv[s.id]||(P?.gunler||[]).some(x=>x.duraklar.some(d=>d.yer===s.id&&['gezdim','disaridan'].includes(m[d.id])));
+    const m=marks();
     let items=useDay?g.duraklar.filter(where).map(d=>({key:d.id,area:areaS(d),...where(d),label:no[d.id],title:d.ad,st:m[d.id],opt:d.istege,d})):
-      places.map(s=>({key:s.id,area:areaOf(s.city,s.lat,s.lon),lat:s.lat,lon:s.lon,label:done(s)?'✓':'',title:s.tr,st:done(s)?'gezdim':'',s}));
+      places.map(s=>({key:s.id,area:areaOf(s.city,s.lat,s.lon),lat:s.lat,lon:s.lon,label:done(s)?STATES.gezdim[2]:'',title:s.tr,st:done(s)?'gezdim':'',s}));
     const areas=['M','P','S'].filter(a=>!useDay||items.some(x=>x.area===a));if(!areas.length)areas.push('M');
     if(!areas.includes(V.area))V.area=items[0]&&useDay?items[0].area:'M';
     const inArea=items.filter(x=>x.area===V.area),ok={hepsi:()=>true,kalan:x=>!['gezdim','disaridan','atladim'].includes(x.st),gezilen:x=>['gezdim','disaridan'].includes(x.st),istege:x=>x.opt}[V.filter]||(()=>true),shown=inArea.filter(ok);
@@ -147,23 +155,27 @@ export function make({byId,places,H,go,render,getPos,state,photo,story}){
     const way=useDay?inArea.find(x=>x.key===V.leg&&x.d.yol.length)?.d:null;
     const openWay=id=>{V.leg=id;V.sel=null;render()};
     const press=(b,on)=>{b.setAttribute('aria-pressed',on);return b};
-    const src=P?el('select',{ariaLabel:'Haritada gösterilecekler',onchange:e=>{const v=e.target.value;if(v==='yerler')V.src='yerler';else{V.src='gun';V.day=+v}V.sel=V.leg=null;V.area=v==='yerler'?V.area:'';render()}},el('option',{value:'yerler',textContent:'Rehberdeki bütün yerler'}),...P.gunler.map((x,k)=>el('option',{value:k,textContent:`${day(x.tarih)}${x.ad?': '+x.ad:''}`}))):null;
+    const src=P?el('select',{ariaLabel:'Haritada gösterilecekler',onchange:e=>{const v=e.target.value;if(v==='yerler')V.src='yerler';else{V.src='gun';V.day=+v}V.sel=V.leg=null;V.area=v==='yerler'?V.area:'';render()}},el('option',{value:'yerler',textContent:'Bütün yerler'}),...P.gunler.map((x,k)=>el('option',{value:k,textContent:`${day(x.tarih)}${x.ad?': '+x.ad:''}`}))):null;
     if(src)src.value=useDay?String(V.day):'yerler';
-    const filt=el('select',{ariaLabel:'Süz',onchange:e=>{V.filter=e.target.value;V.sel=V.leg=null;render()}},...[['hepsi','Hepsi'],['kalan','Kalanlar'],['gezilen','Gezilenler'],...(useDay?[['istege','İsteğe bağlı olanlar']]:[])].map(([v,t])=>el('option',{value:v,textContent:t})));
+    const filt=el('select',{ariaLabel:'Süz',onchange:e=>{V.filter=e.target.value;V.sel=V.leg=null;render()}},...[['hepsi','Hepsi'],['kalan','Kalan'],['gezilen','Gezilen'],...(useDay?[['istege','İsteğe bağlı']]:[])].map(([v,t])=>el('option',{value:v,textContent:t})));
     if(!useDay&&V.filter==='istege')V.filter='hepsi';filt.value=V.filter;
-    const box=el('div',{className:'smap'}),info=el('div',{role:'status'}),card=el('div'),packBox=el('div');
-    let tapping=false;
+    const box=el('div',{className:'smap'}),info=el('div',{className:'toast',role:'status',hidden:true}),sheet=el('div',{className:'sheet',hidden:true});
+    let tapping=false,quiet;
     const setPos=(p,manual)=>{state.pos={...p,manual};live?.setPos(state.pos);live?.to(p.lat,p.lon)};
-    const say=t=>info.replaceChildren(el('p',{className:'soft',textContent:t}));
-    const tapMode=()=>{tapping=true;say('Haritada bulunduğun yere dokun.');box.scrollIntoView({block:'center'})};
-    const gps=async()=>{say('Konum alınıyor.');try{const p=await getPos(),c={M:[55.75,37.62],P:[59.94,30.32],S:[59.716,30.4]}[V.area],far=km(p.lat,p.lon,...c);
-      if(far>40){state.pos=null;live?.setPos(null);say('Telefon seni bu şehirde göstermiyor. GPS şaşmış olabilir. “Yerimi elle seç” ile devam et.')}else{setPos(p,false);say('Konumun yanlış görünüyorsa “Yerimi elle seç” düğmesini kullan.')}}catch{say('Konum alınamadı. “Yerimi elle seç” ile devam et.')}};
-    const showCard=x=>{V.sel=x.key;const d=x.d,s=x.s||byId[d?.yer];
-      card.replaceChildren(el('div',{className:'card'},el('h2',{textContent:(d&&no[d.id]?no[d.id]+'. ':'')+x.title}),el('p',{className:'ruline',lang:'ru',textContent:d?.ru||s?.ru||''}),
-        s?.img?el('img',{className:'hero small',src:'d/'+s.img,alt:s.tr,onerror:e=>e.target.remove()}):null,s?el('p',{textContent:s.text[0]}):null,
-        d?el('p',{className:'soft',textContent:[d.saat,d.sure,d.istege?'isteğe bağlı':''].filter(Boolean).join(', ')}):null,d?buttons(d,()=>render()):null,
-        d?.yol.length?el('button',{className:'go',textContent:`Buraya yol: ${how(d)}`,onclick:()=>openWay(d.id)}):null,
-        el('div',{className:'two even'},el('button',{className:'alt',textContent:d?'Fotoğraf ve bilgi':'Kartı aç',onclick:()=>d?go('durak/'+d.id):go('yer/'+s.id)}),el('a',{className:'alt link',target:'_blank',rel:'noopener',href:`https://yandex.com/maps/?pt=${x.lon},${x.lat}&z=17&l=map`,textContent:'Yandex’te aç'}))));
+    const hush=()=>{clearTimeout(quiet);info.hidden=true};
+    const say=(t,label,fn,stay)=>{clearTimeout(quiet);info.hidden=false;info.replaceChildren(el('span',{className:'grow',textContent:t}),...(label?[el('button',{textContent:label,onclick:fn})]:[]));if(!stay)quiet=setTimeout(hush,9000)};
+    const closeSheet=()=>{V.sel=null;sheet.hidden=true;mark(null);if(V.leg)openWay(null)};
+    const openSheet=(...k)=>{hush();sheet.replaceChildren(...k.filter(Boolean));sheet.hidden=false;sheet.scrollTop=0};
+    const head=(pic,title,...sub)=>el('div',{className:'head'},pic,el('div',{className:'grow'},el('h2',{textContent:title}),...sub),el('button',{className:'x',ariaLabel:'Kapat',onclick:closeSheet},icon('kapat')));
+    const mark=x=>{for(const q of shown)q.e?.classList.toggle('on',q===x)};
+    const tapMode=()=>{if(!sheet.hidden){sheet.hidden=true;V.sel=null;mark(null)}tapping=true;say('Haritada bulunduğun yere dokun.','Vazgeç',()=>{tapping=false;hush()},true)};
+    const gps=async()=>{if(!sheet.hidden&&!V.leg)closeSheet();say('Konum alınıyor.',null,null,true);try{const p=await getPos(),c={M:[55.75,37.62],P:[59.94,30.32],S:[59.716,30.4]}[V.area],far=km(p.lat,p.lon,...c);
+      if(far>40){state.pos=null;live?.setPos(null);say('Telefon seni bu şehirde göstermiyor. GPS şaşmış olabilir.','Elle seç',tapMode)}else{setPos(p,false);say('Konumun yanlış mı görünüyor?','Elle seç',tapMode)}}catch{say('Konum alınamadı.','Elle seç',tapMode)}};
+    const face=x=>{const st=useDay?marks()[x.key]:x.st;x.st=st;if(x.e){x.e.className=`pin ${st||''}${x.opt?' opt':''}${useDay?'':' small'}${V.sel===x.key?' on':''}`;x.e.textContent=st&&useDay?STATES[st][2]:x.label}};
+    const showCard=x=>{V.sel=x.key;mark(x);const d=x.d,s=x.s||byId[d?.yer];
+      openSheet(head(s?.img?thumb(s):null,(d&&no[d.id]?no[d.id]+'. ':'')+x.title,el('small',{lang:'ru',textContent:d?.ru||s?.ru||''}),d?el('small',{textContent:[d.saat,d.sure,d.istege?'isteğe bağlı':''].filter(Boolean).join(', ')}):null),
+        s&&!d?el('p',{className:'clamp',textContent:s.text[0]}):null,d?buttons(d,()=>V.filter==='hepsi'?face(x):render()):null,
+        el('div',{className:'acts'},d?.yol.length?act('yuru','Yol tarifi',()=>openWay(d.id),'main'):null,act('bilgi',s?'Fotoğraf ve bilgi':'Bilgi',()=>go(d?'durak/'+d.id:'yer/'+s.id),d?.yol.length?'':'main'),act('disari','Yandex',()=>window.open(yandex(x),'_blank','noopener'))));
       live?.to(x.lat,x.lon)};
     // the day's ways in visiting order; stops without a worked-out way get the old straight dashed link
     const lines=[];if(useDay&&V.filter==='hepsi')inArea.forEach((x,i)=>{
@@ -172,39 +184,45 @@ export function make({byId,places,H,go,render,getPos,state,photo,story}){
       else if(i)lines.push({pts:[[inArea[i-1].lat,inArea[i-1].lon],[x.lat,x.lon]],dim});
     });
     const corners=way?way.yol.flatMap(l=>l.tur==='yuru'&&l.m>=NEAR?l.adim.map(a=>a.k):[]).map(([lat,lon],i)=>({lat,lon,label:i+1})):[],focus=way?way.yol.flatMap(l=>l.cizgi):null;
-    const wayBox=way?el('div',{},wayCard(way,before(g,g.duraklar.indexOf(way)),k=>{live?.to(...k,17);box.scrollIntoView({block:'center'})}),wayNote(),el('div',{className:'two even gap'},el('button',{className:'alt',textContent:'Fotoğraf ve bilgi',onclick:()=>go('durak/'+way.id)}),el('button',{className:'alt',textContent:'Bütün günü göster',onclick:()=>openWay(null)}))):null;
-    const start=()=>mount(box,{H,area:V.area,lines,turns:corners,focus,pos:state.pos,pins:shown.map(x=>({lat:x.lat,lon:x.lon,label:x.st&&useDay?STATES[x.st][0]:x.label,cls:(x.st||'')+(x.opt?' opt':'')+(useDay?'':' small'),title:x.title,pick:()=>showCard(x)})),
-      onTap:(lat,lon)=>{if(!tapping)return;tapping=false;setPos({lat,lon},true);say('Yerin elle seçildi. Uzaklıklar buna göre hesaplanır.')}})
-      .then(x=>{if(!x)return;if(!box.isConnected){x.kill();return}leave();live=x;const s=shown.find(q=>q.key===V.sel);if(s)showCard(s)}).catch(e=>{console.error(e);box.replaceChildren(el('p',{className:'soft pad',textContent:'Harita açılamadı. Uygulamayı kapatıp yeniden aç.'}))});
-    packState(H).then(o=>{const a=o[V.area];if(!a.ready)packBox.replaceChildren(packCard(V.area,a,()=>render()))});
+    if(way)openSheet(head(null,way.ad,el('small',{textContent:how(way)})),wayText(way,before(g,g.duraklar.indexOf(way)),k=>live?.to(...k,17)),wayNote(),el('button',{className:'alt',textContent:'Fotoğraf ve bilgi',onclick:()=>go('durak/'+way.id)}));
+    const over=el('div',{className:'over'},el('div',{className:'picks'},src,filt),areas.length<2?null:el('div',{className:'seg',role:'group',ariaLabel:'Bölge'},...areas.map(a=>press(el('button',{textContent:AREA[a],onclick:()=>{V.area=a;V.sel=V.leg=null;render()}}),a===V.area))));
+    // what the floating parts cover, so that the map centres on what is left to see
+    const inset=()=>({top:over.offsetHeight,bottom:sheet.hidden?0:sheet.offsetHeight});
+    const start=()=>mount(box,{H,area:V.area,lines,turns:corners,focus,pos:state.pos,inset,pins:shown.map(x=>({lat:x.lat,lon:x.lon,title:x.title,face:e=>{x.e=e;face(x)},pick:()=>showCard(x)})),
+      onTap:(lat,lon)=>{if(!tapping){if(!way&&!sheet.hidden)closeSheet();return}tapping=false;setPos({lat,lon},true);say('Yerin seçildi. Uzaklıklar buna göre hesaplanır.')}})
+      .then(x=>{if(!x)return;if(!box.isConnected){x.kill();return}leave();live=x;const s=shown.find(q=>q.key===V.sel);if(s)showCard(s)}).catch(e=>{console.error(e);say('Harita açılamadı. Uygulamayı kapatıp yeniden aç.',null,null,true)});
+    packState(H).then(o=>{const a=o[V.area];if(!a.ready&&!V.sel&&!V.leg)openSheet(head(null,`${AREA[V.area]} haritası`),packLine(V.area,a,()=>render(),true))});
+    const legend=lines.some(l=>l.walk)?'Düz çizgi yürüyüş yoludur. Tarif için üstündeki mesafeye dokun. Kesikli çizgi metro, otobüs veya tarif edilmeyen bölümdür.':lines.length?'Kesikli çizgi yalnız ziyaret sırasıdır, yürüyüş yolu değildir.':'';
+    if(!shown.length)say('Bu süzgece uyan yer yok.',null,null,true);
+    const tool=(ic,label,onclick)=>el('button',{ariaLabel:label,onclick},icon(ic));
     queueMicrotask(()=>setTimeout(start));
-    return ['Harita',[src,areas.length<2?null:el('div',{className:'seg n'+areas.length,role:'group',ariaLabel:'Bölge'},...areas.map(a=>press(el('button',{textContent:AREA[a],onclick:()=>{V.area=a;V.sel=V.leg=null;render()}}),a===V.area))),filt,packBox,
-      el('div',{className:'mwrap'},box,el('div',{className:'zoom'},el('button',{textContent:'+',ariaLabel:'Yakınlaştır',onclick:()=>live?.zoom(1)}),el('button',{textContent:'−',ariaLabel:'Uzaklaştır',onclick:()=>live?.zoom(-1)}),el('button',{textContent:'Tümü',onclick:()=>live?.fit()}))),
-      lines.some(l=>l.walk)&&!way?el('p',{className:'soft',textContent:'Düz çizgi sokaklardan geçen yürüyüş yoludur, üstünde mesafesi yazar. Yol tarifi için mesafeye ya da durağa dokun. Kesikli çizgi metro, otobüs veya tarif edilmeyen bölümdür.'}):lines.length&&!way?el('p',{className:'soft',textContent:'Kesikli çizgi yalnız ziyaret sırasıdır. Yürüyüş yolu değildir.'}):null,wayBox,shown.length?null:el('p',{className:'soft',textContent:'Bu süzgece uyan yer yok.'}),
-      card,el('div',{className:'two even gap'},el('button',{className:'alt',textContent:'Konumum',onclick:gps}),el('button',{className:'alt',textContent:'Yerimi elle seç',onclick:tapMode})),info].filter(Boolean)];
+    return ['Harita',[el('div',{className:'screen'},box,over,el('div',{className:'tools'},legend?el('div',{className:'pad'},tool('bilgi','Çizgiler ne anlatıyor',()=>say(legend))):null,
+      el('div',{className:'pad'},tool('konum','Konumum',gps),tool('sigdir','Hepsini sığdır',()=>live?.fit())),el('div',{className:'pad'},tool('arti','Yakınlaştır',()=>live?.zoom(1)),tool('eksi','Uzaklaştır',()=>live?.zoom(-1)))),info,sheet)]];
   }
   const mb=n=>Math.max(1,Math.round(n/1e6));
-  function packCard(k,s,done){
-    const p=el('progress',{max:1,value:0,hidden:true}),t=el('p',{className:'soft',role:'status',textContent:s.ready?'Telefonda, internetsiz çalışır.':s.part?`Eksik dosya var, yaklaşık ${mb(s.left)} MB kaldı.`:`Yaklaşık ${mb(s.left)} MB. Bir kez indir, sonra internet gerekmez.`});
-    const b=el('button',{className:'go',textContent:s.part?'Kalanı indir':'Haritayı indir',hidden:s.ready,onclick:async()=>{b.hidden=true;p.hidden=false;
+  // one city map: its state, and a button that downloads or deletes it. big: on the map screen, where the download is the only thing to do
+  function packLine(k,s,done,big){
+    const p=el('progress',{max:1,value:0,hidden:true}),t=el('small',{className:big?'soft':'',role:'status',textContent:s.ready?'Telefonda, internetsiz çalışır':s.part?`Eksik dosya var, yaklaşık ${mb(s.left)} MB kaldı.`:big?`Bu harita telefonda değil. Yaklaşık ${mb(s.left)} MB. Bir kez indir, sonra internet gerekmez.`:`Yaklaşık ${mb(s.left)} MB`});
+    const b=el('button',{className:big?'go gap':'end',textContent:big?'Haritayı indir':'İndir',hidden:s.ready,ariaLabel:`${AREA[k]} haritasını indir`,onclick:async()=>{b.hidden=true;p.hidden=false;
       try{await packDownload(H,k,v=>{p.value=v;t.textContent=`İndiriliyor: %${Math.floor(v*100)}. Bu ekranı açık tut.`});done()}
-      catch(e){b.hidden=false;b.textContent='Kaldığı yerden devam et';t.textContent=e.name==='QuotaExceededError'?'Telefonda yeterli yer yok. Biraz yer açıp yeniden dene.':'İndirme tamamlanmadı. İnen parçalar korunur, bağlantını kontrol edip yeniden dene.'}}});
-    const del=s.ready?el('button',{className:'alt',textContent:'Telefondan sil',onclick:async e=>{if(!e.target.dataset.ok){e.target.dataset.ok=1;e.target.textContent='Silmek için yine dokun';return}await packDelete(H,k);done()}}):null;
-    return el('div',{className:'card'},el('h2',{textContent:`${AREA[k]} haritası`}),t,p,b,del);
+      catch(e){b.hidden=false;b.textContent=big?'Kaldığı yerden devam et':'Devam et';t.textContent=e.name==='QuotaExceededError'?'Telefonda yeterli yer yok. Biraz yer açıp yeniden dene.':'İndirme tamamlanmadı. İnen parçalar korunur, bağlantını kontrol edip yeniden dene.'}}});
+    if(big)return el('div',{},t,p,b);
+    const del=s.ready?el('button',{className:'end',textContent:'Sil',ariaLabel:`${AREA[k]} haritasını sil`,onclick:async e=>{if(!e.target.dataset.ok){e.target.dataset.ok=1;e.target.textContent='Emin misin?';return}await packDelete(H,k);done()}}):null;
+    return item({lead:'harita',title:el('span',{},el('b',{textContent:AREA[k]}),t,p),end:del||b});
   }
   function more(){
-    const packs=el('div'),msg=el('p',{className:'soft',role:'status',textContent:takeMsg()});
-    const fill=()=>packState(H).then(o=>packs.replaceChildren(...Object.keys(H).map(k=>packCard(k,o[k],fill))));fill();
+    const packs=group(),msg=el('p',{className:'soft',role:'status',textContent:takeMsg()});
+    const fill=()=>packState(H).then(o=>packs.replaceChildren(...Object.keys(H).map(k=>packLine(k,o[k],fill))));fill();
     const save=async()=>{
       const j=JSON.stringify({format:'rusya-rehberi-yedek',v:1,plan:P,durum:marks(),gezilen:seen(),adresler:read(KEEP[0],[]),kur:read(KEEP[1],'')}),f=new File([j],'rusya-rehberi-yedek.json',{type:'application/json'});
       try{if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else{const u=URL.createObjectURL(f);el('a',{href:u,download:f.name}).click();setTimeout(()=>URL.revokeObjectURL(u),6e4)}msg.textContent='Yedek dosyası hazırlandı. İçinde planın ve adreslerin var, herkese açık bir yere koyma.'}
       catch(e){if(e.name!=='AbortError')msg.textContent='Yedek oluşturulamadı. Yeniden dene.'}};
-    const link=(h,t,s)=>el('button',{className:'row slim stop',onclick:()=>go(h)},el('span',{},el('b',{textContent:t}),el('small',{textContent:s})));
-    return ['Daha fazla',[link('cumle','Cümleler','Rusça cümleler, okunuşları ve seslendirme'),link('adres','Adresler ve kur','Taksiciye göstereceğin adresler, ruble çevirici'),link('bilgi','Bilgi ve acil numaralar','112, temsilcilikler, internet ve ödeme notları'),
-      el('h2',{textContent:'Çevrimdışı haritalar'}),packs,el('h2',{textContent:'Yedek'}),el('div',{className:'card'},el('p',{textContent:'Yedekte planın, işaretlerin ve adreslerin bulunur. İki telefon birbirini güncellemez. Geri yükleme bu telefondaki işaret ve adreslerin yerine geçer.'}),
-        el('button',{className:'go',textContent:'Yedek al',onclick:save}),chooser('Yedeği geri yükle','alt',msg),msg)]];
+    const link=(h,lead,title,sub)=>item({lead,title,sub,onclick:()=>go(h)});
+    return ['Daha',[group(link('cumle','cumle','Cümleler','Rusçasını göster veya dinlet'),link('adres','yer','Adreslerim','Taksiciye göstermek için'),link('kur','kur','Kur çevirici','Rubleden liraya'),link('bilgi','telefon','Acil ve bilgi','112, temsilcilikler, notlar')),
+      el('h2',{textContent:'Çevrimdışı haritalar'}),packs,el('h2',{textContent:'Yedek'}),group(item({lead:'yukle',title:'Yedek al',sub:'Plan, işaretler ve adresler',onclick:save}),chooser('Yedeği geri yükle','item',msg)),msg,
+      el('p',{className:'foot',textContent:'İki telefon birbirini güncellemez. Geri yükleme bu telefondaki işaret ve adreslerin yerine geçer.'}),el('button',{className:'text',textContent:'Fotoğraf ve veri kaynakları',onclick:()=>go('kaynak')})]];
   }
-  const placeBits=s=>{const b=el('button',{className:'alt',onclick:()=>{const o=seen();if(o[s.id])delete o[s.id];else o[s.id]=1;write(SEEN,o);t()}}),t=()=>{const on=!!seen()[s.id];b.textContent=on?'✓ Gezdim':'Gezdim olarak işaretle';b.setAttribute('aria-pressed',on)};t();
-    return [el('button',{className:'alt',textContent:'Haritada göster',onclick:()=>{V.src='yerler';V.filter='hepsi';V.area=areaOf(s.city,s.lat,s.lon);V.sel=s.id;go('harita')}}),b,links(s,s.tr)]};
-  return {planView,stopView,mapView,more,placeBits,leave};
+  const placeActs=s=>{const b=act('tamam','Gezdim',()=>{const o=seen();if(o[s.id])delete o[s.id];else o[s.id]=1;write(SEEN,o);face()}),face=()=>b.setAttribute('aria-pressed',!!seen()[s.id]);face();
+    return [act('yer','Haritada',()=>{V.src='yerler';V.filter='hepsi';V.area=areaOf(s.city,s.lat,s.lon);V.sel=s.id;V.leg=null;go('harita')},'main'),b]};
+  return {planView,stopView,mapView,more,placeActs,links,done,leave};
 }
