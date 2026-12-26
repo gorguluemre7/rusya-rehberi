@@ -61,7 +61,7 @@ try:
     g.goto(U+'#kur');g.locator('.field input').nth(0).fill('1500');g.locator('.field input').nth(1).fill('0,5');ok('750 lira' in g.inner_text('.sumline'),'kur cevirici')
     g.goto(U+'#adres');g.locator('.field input').fill('Otel');g.locator('.field textarea').fill('Невский проспект, 1');g.click('text=Kaydet');g.click('text=Taksiciye göster');g.wait_for_selector('dialog[open]');g.click('text=Kapat');ok(g.locator('main .card h2:text-is("Otel")').count()==1,'adres kaydi')
     # museum works: museum -> list -> work -> next work, and back the same way; all offline
-    g.goto(U+'#yer/kislik_saray');g.click('text=Öne çıkan eserler');g.wait_for_selector('h2:text-is("Genelkurmay Binası")');shot('eser-liste')
+    g.goto(U+'#yer/kislik_saray');g.click('text=Öne çıkan eserler');g.wait_for_selector('h2:text-is("Genelkurmay Binası")');g.wait_for_timeout(600);ok(g.evaluate("[...document.querySelectorAll('main .item img')].slice(0,5).every(i=>i.complete&&i.naturalWidth>0)"),'listede kucuk fotograflar');shot('eser-liste')
     W=g.evaluate("fetch('guide.json').then(r=>r.json()).then(d=>Object.values(d.eserler).flatMap(m=>m.eserler.map(e=>[e.id,!!e.img])))")
     g.locator('main .item:has(img)').first.click();g.wait_for_selector('.where');g.click('h2:text-is("Sıradaki eser") + .group .item');g.wait_for_timeout(300);g.click('#back');g.wait_for_selector('h2:text-is("Genelkurmay Binası")');g.click('#back');g.wait_for_selector('.states, .acts');ok('kislik_saray' in g.url,'eserden muzeye geri donus')
     g.goto(U+'#eser/ogul');g.wait_for_selector('.where');g.click('#back');ok('muze/kislik_saray' in g.url or 'yer/kislik_saray' in g.url,'dogrudan acilan eserden geri')
