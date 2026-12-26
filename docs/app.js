@@ -105,7 +105,7 @@ function result(){
   if(r.err)out.push(el('p',{className:'note warn',textContent:r.err}));
   else if(!r.top)out.push(el('div',{className:'card wait',role:'status'},el('span',{className:'spin'}),el('span',{textContent:r.first?'Fotoğraf inceleniyor. İlk kullanımda biraz uzun sürebilir.':'Fotoğraf inceleniyor.'})));
   else{
-    const sure=r.top[0].p+2*(r.top[0].p-r.top[1].p)>=G.thr;
+    const sure=r.sure;
     out.push(el('h2',{textContent:sure?'En yakın eşleşmeler':'Emin değilim'}),
       el('p',{className:'soft',textContent:sure?'Fotoğrafındakiyle karşılaştır ve doğru olanı seç.':'Burası rehberde olmayabilir. Yine de en çok benzeyenler bunlar:'}),
       group(...r.top.map(t=>row(byId[t.id],dist(byId[t.id])))));
@@ -185,7 +185,7 @@ async function pixels(file){ // whole frame squeezed to 224x224, in halving step
 }
 function ask(d){
   worker??=new Worker('worker.js',{type:'module'});
-  return new Promise((ok,no)=>{worker.onmessage=e=>e.data.err?no(Error(e.data.err)):ok(e.data.top);worker.onerror=e=>{worker=null;no(Error(e.message||'worker'))};worker.postMessage(d)});
+  return new Promise((ok,no)=>{worker.onmessage=e=>e.data.err?no(Error(e.data.err)):ok(e.data);worker.onerror=e=>{worker=null;no(Error(e.message||'worker'))};worker.postMessage(d)});
 }
 let turn=0;
 async function identify(file){
@@ -194,13 +194,13 @@ async function identify(file){
   const r=lastResult={first:!worker};
   shotURL=URL.createObjectURL(file);
   if(location.hash==='#sonuc')render();else go('sonuc');
-  try{const {d,url}=await pixels(file);URL.revokeObjectURL(url);const top=await ask(d);if(my!==turn)return;r.top=top}
+  try{const {d,url}=await pixels(file);URL.revokeObjectURL(url);const a=await ask(d);if(my!==turn)return;r.top=a.top;r.sure=a.sure}
   catch(e){if(my!==turn)return;console.error(e);r.err='Bu fotoğraf okunamadı. Başka bir fotoğraf dene veya uygulamayı kapatıp yeniden aç.'}
   if(location.hash==='#sonuc')render();
 }
 for(const i of ['#cam','#lib'])$(i).onchange=e=>{const f=e.target.files[0];e.target.value='';identify(f)};
 
 D=await(await fetch('guide.json')).json();
-G=D.sights;G.thr=D.thr;FILES=D.files;Y=[...G,...D.yerler];for(const s of Y)byId[s.id]=s;
+G=D.sights;FILES=D.files;Y=[...G,...D.yerler];for(const s of Y)byId[s.id]=s;
 X=make({byId,places:Y,H:D.harita,go,render:()=>render(),getPos,state,photo,story,credit,listen});state.city=load('rehber-sehir','M')==='P'?'P':'M';trail.push(shown);
 setup(D.metro);Object.defineProperty(D.metro,'date',{value:D.tarih,enumerable:false});ready=!(await missing()).length;render();

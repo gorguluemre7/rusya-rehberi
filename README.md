@@ -12,6 +12,8 @@ Tarayıcı testi: `python3 src/e2e_harita.py` (gerekirse `CHROMIUM=/yol/chrome`)
 
 Ek yerlere fotoğraf ve tanıma verisi `src/yer_foto.py` ile bir kez eklenir (seçimler: `src/yer_foto_secim.json`), ardından `yenile.py` çalışır.
 
+Tanımanın "eminim / emin değilim" kararı, rehberde olmayan yerlerin parmak izleri ve yeni referans fotoğraflar `src/tani.py` ile hesaplanır (veri: `src/data/tani.npz`, fotoğraf içermez). `python3 src/tani.py` yalnızca ölçer, `--write` sonucu `docs/` içine yazar; ardından `yenile.py` çalışır. Uygulanmış bir `docs/` üzerinde yeniden çalışmaz.
+
 ## Kişisel plan
 Gezi planı bu depoda ve sitede bulunmaz. Uygulamadaki "Plan yükle" düğmesiyle seçilen dosya yalnızca telefonda saklanır. Plan dosyalarını ve yedekleri depoya eklemeyin.
 Duraklar arası yürüyüş yolları `src/rota.py` ile bilgisayarda hesaplanır ve yalnızca plan dosyasının içine yazılır; duraklar bir rota servisine gönderilmez. Girdi, Overture Maps `transportation/segment` verisinin şehir kesitleridir.
@@ -21,6 +23,7 @@ Duraklar arası yürüyüş yolları `src/rota.py` ile bilgisayarda hesaplanır 
 - Yürüyüş yolları: Overture Maps, OpenStreetMap verisiyle (ODbL)
 - Leaflet (BSD-2), protomaps-leaflet ve PMTiles (BSD-3)
 - Fotoğraflar: Wikimedia Commons (Google Landmarks Dataset v2 üzerinden). Her fotoğrafın sahibi ve lisansı uygulamadaki "Fotoğraf kaynakları" sayfasındadır.
+- Tanıma için ek örnekler: Google Landmarks Dataset v2 ve Open Images (Flickr, CC BY 2.0). Bu fotoğrafların kendisi uygulamada yoktur, yalnızca sayısal parmak izleri kullanılır.
 - Tanıma modeli: OpenCLIP ViT-B/16, LAION-400M (MIT)
 - ONNX Runtime Web (MIT)
 - Metro istasyonlarının temel verisi: npm `metrostations` 6.0.0 (MIT), 24 Aralık 2026 itibarıyla elle güncellendi (`src/metro.py`)
