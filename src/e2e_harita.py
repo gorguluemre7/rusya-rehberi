@@ -56,11 +56,25 @@ try:
     g.click('#tabs >> text=Plan');g.wait_for_selector('.days');ok(g.locator('.stop .mark.disaridan').count()==1,'yedekten geri geldi')
     g.click('#tabs >> text=Rehber');g.fill('input[type=search]','Мавзолей');ok(g.locator('main .item').count()==1,'Rusca arama')
     g.fill('input[type=search]','Fabergé');g.click('main .item');g.wait_for_timeout(300);shot('kart');g.click('#tabs >> text=Metro');g.wait_for_selector('.mmap');ok(True,'metro')
-    g.click('#tabs >> text=Rehber');g.evaluate('scrollTo(0,900)');g.wait_for_timeout(200);g.locator('.sight').nth(9).click();g.wait_for_selector('.hero');ok(g.evaluate('scrollY')==0,'kart basindan acilir');g.click('#back');g.wait_for_selector('.sights');g.wait_for_timeout(200);ok(abs(g.evaluate('scrollY')-900)<5,'geri donunce liste kaldigi yerde')
+    g.click('#tabs >> text=Rehber');g.evaluate('scrollTo(0,900)');g.wait_for_timeout(200);g.evaluate("addEventListener('click',()=>{window.y0=scrollY},{capture:true,once:true})");g.locator('.sight').nth(9).click();g.wait_for_selector('.hero');ok(g.evaluate('scrollY')==0,'kart basindan acilir');g.click('#back');g.wait_for_selector('.sights');g.wait_for_timeout(200);y=g.evaluate('scrollY');ok(abs(y-g.evaluate('y0'))<5,f'geri donunce liste kaldigi yerde {y}')
     g.locator('.sight').first.click();g.wait_for_selector('.hero');g.click('.act:has-text("Gezdim")');g.go_back();g.wait_for_selector('.sights');ok(g.locator('.seen').count()>=1,'gezilen yer listede isaretli')
     g.goto(U+'#kur');g.locator('.field input').nth(0).fill('1500');g.locator('.field input').nth(1).fill('0,5');ok('750 lira' in g.inner_text('.sumline'),'kur cevirici')
     g.goto(U+'#adres');g.locator('.field input').fill('Otel');g.locator('.field textarea').fill('Невский проспект, 1');g.click('text=Kaydet');g.click('text=Taksiciye göster');g.wait_for_selector('dialog[open]');g.click('text=Kapat');ok(g.locator('main .card h2:text-is("Otel")').count()==1,'adres kaydi')
-    for h in ('','plan','harita','daha','yer/faberge','bilgi','cumle','adres','kur','kaynak','metro'):
+    # museum works: museum -> list -> work -> next work, and back the same way; all offline
+    g.goto(U+'#yer/kislik_saray');g.click('text=Öne çıkan eserler');g.wait_for_selector('h2:text-is("Genelkurmay Binası")');shot('eser-liste')
+    W=g.evaluate("fetch('guide.json').then(r=>r.json()).then(d=>Object.values(d.eserler).flatMap(m=>m.eserler.map(e=>[e.id,!!e.img])))")
+    g.locator('main .item:has(img)').first.click();g.wait_for_selector('.where');g.click('h2:text-is("Sıradaki eser") + .group .item');g.wait_for_timeout(300);g.click('#back');g.wait_for_selector('h2:text-is("Genelkurmay Binası")');g.click('#back');g.wait_for_selector('.states, .acts');ok('kislik_saray' in g.url,'eserden muzeye geri donus')
+    g.goto(U+'#eser/ogul');g.wait_for_selector('.where');g.click('#back');ok('muze/kislik_saray' in g.url or 'yer/kislik_saray' in g.url,'dogrudan acilan eserden geri')
+    bozuk=[]
+    for i,img in W:
+        g.goto(U+'#eser/'+i);g.wait_for_selector('.where')
+        if img:
+            try:g.wait_for_function("(()=>{const i=document.querySelector('main .hero');return i&&i.complete&&i.naturalWidth>200})()",timeout=4000)
+            except Exception:bozuk.append(i)
+        if g.evaluate('document.documentElement.scrollWidth-innerWidth')>0:bozuk.append(i+' tasma')
+    ok(not bozuk,f'{len(W)} eser cevrimdisi acildi {bozuk}');g.goto(U+'#eser/ogul');g.wait_for_selector('.where');g.wait_for_timeout(300);shot('eser')
+    g.goto(U+'#');g.fill('input[type=search]','rembrandt');ok(g.locator('main .item').count()==2,'eser arama')
+    for h in ('','plan','harita','daha','yer/faberge','muze/tretyakov','eser/bogatirlar','bilgi','cumle','adres','kur','kaynak','metro'):
         g.goto(U+'#'+h);g.wait_for_timeout(300);w=g.evaluate('document.documentElement.scrollWidth-innerWidth');ok(w<=0,f'yatay tasma yok: {h or "rehber"}')
     c.close()
 finally:srv.kill()

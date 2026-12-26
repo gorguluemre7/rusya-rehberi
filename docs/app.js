@@ -7,14 +7,16 @@ const BIG='rehber-dosyalar';
 const standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isiOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
 const state={pos:null};
-let D,G,Y,X,FILES,byId={},ready=false,worker,shotURL,lastResult;
+let D,G,Y,X,FILES,byId={},W={},ready=false,worker,shotURL,lastResult;
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 const go=(h)=>{location.hash=h};
 const trail=[],PARENT={cumle:'daha',adres:'daha',kur:'daha',bilgi:'daha',kaynak:'daha',sonuc:''};
 $('#back').append(icon('geri'));
 for(const a of document.querySelectorAll('#tabs a'))a.prepend(icon(a.hash.slice(1)||'rehber'));
-$('#back').onclick=()=>{const h=location.hash;if(h.startsWith('#yer/')&&lastResult?.from===h)return go('sonuc');const c=h.slice(1);if(c in PARENT)return go(PARENT[c]);go(trail.at(-2)??(h.startsWith('#durak/')?'plan':''))};
+$('#back').onclick=()=>{const h=location.hash;if(h.startsWith('#yer/')&&lastResult?.from===h)return go('sonuc');const c=h.slice(1);if(c in PARENT)return go(PARENT[c]);go(trail.at(-2)??(h.startsWith('#durak/')?'plan':up(c)))};
+// a work leads back to its museum's list, the list to the museum itself
+const up=c=>c.startsWith('eser/')?'muze/'+(W[c.slice(5)]?.yer||''):c.startsWith('muze/')?'yer/'+c.slice(5):'';
 const fold=(s)=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
 
 async function missing(){
@@ -60,7 +62,7 @@ function install(){
 function home(){
   const top=ready?el('div',{className:'snap'},el('button',{className:'take',onclick:()=>$('#cam').click()},icon('kamera'),el('span',{},el('b',{textContent:'Fotoğraf çek'}),el('small',{textContent:'Karşındaki yapıyı tanı'}))),
     el('button',{className:'pick',onclick:()=>$('#lib').click()},icon('galeri'),el('span',{textContent:'Galeri'}))):install();
-  const [box,q]=search('Yer ara'),list=el('div'),msg=el('p',{className:'soft',role:'status',hidden:true});
+  const [box,q]=search('Yer veya eser ara'),list=el('div'),msg=el('p',{className:'soft',role:'status',hidden:true});
   const seg=el('div',{className:'seg',role:'group',ariaLabel:'Şehir'},...Object.entries(CITY).map(([c,n])=>{const b=el('button',{textContent:n,onclick:()=>{state.city=c;save('rehber-sehir',c);fill()}});b.dataset.c=c;return b}));
   const nearBtn=el('button',{className:'round',ariaLabel:'Yakınımdakileri göster',onclick:()=>{
     if(state.pos){state.pos=null;msg.hidden=true;return fill()}
@@ -69,7 +71,9 @@ function home(){
       if(away(n)>60){state.pos=null;msg.textContent='Telefon seni bu iki şehirde göstermiyor.'}else{state.city=n.city;msg.textContent='En yakındaki yer en üstte.'}fill()},()=>{msg.textContent='Konum alınamadı. Yeniden dene.'})}},icon('konum'));
   const pick=el('div',{className:'line2'},seg,nearBtn);
   const fill=()=>{const w=fold(q.value.trim());pick.hidden=!!w;nearBtn.setAttribute('aria-pressed',!!state.pos);for(const b of seg.children)b.setAttribute('aria-pressed',b.dataset.c===state.city);
-    if(w){const s=Y.filter(s=>fold(s.tr+' '+s.ru).includes(w));list.replaceChildren(s.length?group(...s.map(x=>row(x,[CITY[x.city],dist(x)].filter(Boolean).join(', ')))):el('p',{className:'soft',textContent:`Bu adla bir yer yok. Rehberde ${Y.length} yer var.`}));return}
+    if(w){const s=Y.filter(s=>fold(s.tr+' '+s.ru).includes(w)),e=Object.values(W).filter(e=>fold([e.tr,e.ru,e.kim].join(' ')).includes(w));
+      list.replaceChildren(...(s.length?[group(...s.map(x=>row(x,[CITY[x.city],dist(x)].filter(Boolean).join(', '))))]:[]),...(e.length?[el('h2',{textContent:'Müze eserleri'}),group(...e.map(x=>workRow(x,byId[x.yer].tr)))]:[]),
+        ...(s.length||e.length?[]:[el('p',{className:'soft',textContent:`Bu adla bir yer veya eser yok. Rehberde ${Y.length} yer ve ${Object.keys(W).length} müze eseri var.`})]));return}
     const s=Y.filter(s=>s.city===state.city);if(state.pos)s.sort((a,b)=>away(a)-away(b));list.replaceChildren(el('div',{className:'sights'},...s.map(tile)))};
   q.oninput=fill;fill();
   return ['Rusya Rehberi',[top,box,pick,msg,list]];
@@ -81,9 +85,24 @@ function metroNear(s){
 }
 let talking=false;
 // photo and text of a place, shared by its own card and the plan stop
-const photo=s=>s?.img?el('img',{className:'hero',src:'d/'+s.img,alt:s.tr,onerror:e=>e.target.replaceWith(el('p',{className:'note nopic',textContent:'Bu yerin fotoğrafı henüz telefona inmemiş. İnternet varken Rehber ekranındaki “Eksik dosyaları indir” düğmesine dokun.'}))}):null;
-const credit=s=>el('p',{className:'foot',textContent:s.img?`Fotoğraf: ${s.credit}`:'Bu yer için açık lisanslı, uygun bir fotoğraf bulunamadı.'});
-const story=s=>[s.note?el('p',{className:'note warn',textContent:s.note}):null,...s.text.map(t=>el('p',{textContent:t})),s.look.length?el('h2',{textContent:'Yakından bak'}):null,s.look.length?el('ul',{},...s.look.map(t=>el('li',{textContent:t}))):null].filter(Boolean);
+const photo=s=>s?.img?el('img',{className:'hero',src:'d/'+s.img,alt:s.tr,onerror:e=>e.target.replaceWith(el('p',{className:'note nopic',textContent:'Bu fotoğraf henüz telefona inmemiş. İnternet varken Rehber ekranındaki “Eksik dosyaları indir” düğmesine dokun.'}))}):null;
+const credit=s=>el('p',{className:'foot',textContent:s.img?`Fotoğraf: ${s.credit}`:`Bu ${s.yer?'eser':'yer'} için açık lisanslı, uygun bir fotoğraf bulunamadı.`});
+const story=s=>[worksOf(s),s.note?el('p',{className:'note warn',textContent:s.note}):null,...s.text.map(t=>el('p',{textContent:t})),s.look.length?el('h2',{textContent:'Yakından bak'}):null,s.look.length?el('ul',{},...s.look.map(t=>el('li',{textContent:t}))):null].filter(Boolean);
+// highlight works of a museum: a list in walking order, then a page for each work
+const room=e=>/^\d/.test(e.salon)?'Salon '+e.salon:e.salon;
+const workRow=(e,extra)=>item({lead:e.img?thumb(e):el('span',{className:'thumb none'},icon('galeri')),title:e.tr,sub:[e.kim,extra||room(e)].filter(Boolean).join(', '),onclick:()=>go('eser/'+e.id)});
+const worksOf=s=>{const m=D.eserler?.[s.id];return m?group(item({lead:'galeri',title:'Öne çıkan eserler',sub:`${m.eserler.length} eser, kısa anlatımlarıyla`,onclick:()=>go('muze/'+s.id)})):null};
+function works(id){
+  const m=D.eserler[id],s=byId[id],by=new Map();for(const e of m.eserler)by.set(e.bolum,[...(by.get(e.bolum)||[]),e]);
+  return ['Öne çıkan eserler',[el('h1',{className:'lt',textContent:'Öne çıkan eserler'}),el('p',{className:'meta',textContent:s.tr}),m.giris?el('p',{textContent:m.giris}):null,m.not?el('p',{className:'note warn',textContent:m.not}):null,
+    ...[...by].flatMap(([b,l])=>[el('h2',{textContent:b}),group(...l.map(e=>workRow(e)))]),el('p',{className:'foot',textContent:'Fotoğrafla tanıma bu eserleri bulamaz. Eseri adından veya salonundan seç.'})]];
+}
+function work(e){
+  const l=D.eserler[e.yer].eserler,n=l[l.indexOf(e)+1],p=photo(e),b=listen({...e,note:e.note||''});p?.classList.add('whole');
+  return [e.tr,[p,el('h1',{className:'lt',textContent:e.tr}),el('p',{className:'ru',lang:'ru',textContent:e.ru}),el('p',{className:'meta',textContent:[e.kim,e.yil].filter(Boolean).join(', ')}),
+    el('div',{className:'where'},icon('yer'),el('span',{},el('b',{textContent:byId[e.yer].tr}),el('small',{textContent:[e.bolum,room(e)].filter((x,i,a)=>x&&a.indexOf(x)===i).join(', ')}))),
+    b?el('div',{className:'acts'},b):null,...story(e),n?el('section',{},el('h2',{textContent:'Sıradaki eser'}),group(workRow(n))):null,credit(e)]];
+}
 // spoken description; the button turns into a stop button while it talks
 function listen(s){
   if(!('speechSynthesis' in window))return null;
@@ -151,17 +170,17 @@ function info(){
     el('p',{className:'foot',textContent:`Temsilcilik bilgileri ${D.tarih} tarihinde temsilciliklerin resmî sitelerinden alındı. Yola çıkmadan mfa.gov.tr üzerinden bir kez daha kontrol et.`}),
     el('h2',{textContent:'Bilmen iyi olur'}),...D.notlar.map(([b,t])=>foldBox(b,'',el('p',{textContent:t}))),el('p',{className:'foot',textContent:`Son kontrol: ${D.tarih}. Kurallar değişebilir.`})]];
 }
-const credits=()=>['Kaynaklar',[el('p',{className:'soft',textContent:'Fotoğraflar Wikimedia Commons’tan alındı ve küçültüldü. Her biri kendi açık lisansıyla kullanılıyor.'}),
-  el('ul',{className:'src'},...Y.filter(s=>s.img).map(s=>el('li',{},s.tr+': ',el('a',{href:s.src,textContent:s.credit})))),
+const credits=()=>['Kaynaklar',[el('p',{className:'soft',textContent:'Fotoğraflar Wikimedia Commons ve Flickr’dan alındı ve küçültüldü. Her biri kendi açık lisansıyla kullanılıyor.'}),
+  el('ul',{className:'src'},...[...Y,...Object.values(W)].filter(s=>s.img).map(s=>el('li',{},s.tr+': ',el('a',{href:s.src,textContent:s.credit})))),
   el('p',{className:'soft',textContent:'Sokak haritası: © OpenStreetMap katkıcıları (ODbL), Protomaps karolarıyla ('+D.haritaTarih+'). Yürüyüş yolları: Overture Maps, OpenStreetMap verisiyle (ODbL). Çizim: Leaflet, protomaps-leaflet ve PMTiles (BSD). Metro istasyonlarının temel verisi: metrostations (MIT), güncellenerek kullanıldı. Tanıma modeli: OpenCLIP ViT-B/16 (LAION-400M). Çalıştırma: ONNX Runtime Web. İkisi de MIT lisanslıdır.'})]];
 
 const HOME={'':home,sonuc:result,plan:()=>X.planView(),harita:()=>X.mapView(),metro:()=>['Metro',[metroView(D.metro,getPos)]],daha:()=>X.more(),cumle:phrases,adres:places,kur:money,bilgi:info,kaynak:credits};
 function render(){
   if('speechSynthesis' in window)speechSynthesis.cancel();talking=false;X.leave();
-  const h=location.hash.slice(1),tab=['','plan','harita','metro','daha'].includes(h),[t,k]=h.startsWith('yer/')&&byId[h.slice(4)]?detail(byId[h.slice(4)]):h.startsWith('durak/')?X.stopView(h.slice(6)):(HOME[h]||home)();
+  const h=location.hash.slice(1),tab=['','plan','harita','metro','daha'].includes(h),[t,k]=h.startsWith('yer/')&&byId[h.slice(4)]?detail(byId[h.slice(4)]):h.startsWith('muze/')&&D.eserler?.[h.slice(5)]?works(h.slice(5)):h.startsWith('eser/')&&W[h.slice(5)]?work(W[h.slice(5)]):h.startsWith('durak/')?X.stopView(h.slice(6)):(HOME[h]||home)();
   const kids=k.filter(Boolean),b=document.body.classList;$('#title').textContent=t;$('#back').hidden=tab;
   const cur=tab?h:PARENT[h]??(h.startsWith('durak/')?'plan':'');for(const x of document.querySelectorAll('#tabs a'))x.hash.slice(1)===cur?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current');
-  b.toggle('sub',!tab);b.toggle('full',h==='harita');b.toggle('bleed',kids[0]?.className==='hero');
+  b.toggle('sub',!tab);b.toggle('full',h==='harita');b.toggle('bleed',!!kids[0]?.classList?.contains('hero'));
   if(h!=='harita'&&!kids.some(x=>x.className==='lt'))kids.unshift(el('h1',{className:'lt',textContent:t}));
   view.replaceChildren(...kids);bar();
 }
@@ -170,7 +189,7 @@ function bar(){const l=view.querySelector('.lt');document.body.classList.toggle(
 const spots={};let shown=location.hash.slice(1);
 addEventListener('scroll',()=>{spots[shown]=scrollY;bar()},{passive:true});
 addEventListener('hashchange',()=>{const h=location.hash.slice(1),back=trail.at(-2)===h||PARENT[shown]===h&&h!==shown||shown.startsWith('yer/')&&h==='sonuc';
-  if(trail.at(-2)===h)trail.pop();else if(/^(yer|durak)\//.test(h)){if(trail.at(-1)!==h)trail.push(h)}else trail.splice(0,trail.length,h);
+  if(trail.at(-2)===h)trail.pop();else if(h.startsWith('eser/')&&trail.at(-1)?.startsWith('eser/'))trail[trail.length-1]=h;else if(/^(yer|durak|muze|eser)\//.test(h)){if(trail.at(-1)!==h)trail.push(h)}else trail.splice(0,trail.length,h);
   const y=back?spots[h]||0:0;shown=h;render();scrollTo(0,y);bar()});
 for(const a of document.querySelectorAll('#tabs a'))a.onclick=e=>{if(a.hash.slice(1)===location.hash.slice(1)){e.preventDefault();scrollTo({top:0,behavior:'smooth'})}};
 
@@ -201,6 +220,6 @@ async function identify(file){
 for(const i of ['#cam','#lib'])$(i).onchange=e=>{const f=e.target.files[0];e.target.value='';identify(f)};
 
 D=await(await fetch('guide.json')).json();
-G=D.sights;FILES=D.files;Y=[...G,...D.yerler];for(const s of Y)byId[s.id]=s;
+G=D.sights;FILES=D.files;Y=[...G,...D.yerler];for(const s of Y)byId[s.id]=s;for(const [k,m] of Object.entries(D.eserler||{}))for(const e of m.eserler){e.yer=k;W[e.id]=e}
 X=make({byId,places:Y,H:D.harita,go,render:()=>render(),getPos,state,photo,story,credit,listen});state.city=load('rehber-sehir','M')==='P'?'P':'M';trail.push(shown);
 setup(D.metro);Object.defineProperty(D.metro,'date',{value:D.tarih,enumerable:false});ready=!(await missing()).length;render();

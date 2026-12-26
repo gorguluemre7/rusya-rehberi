@@ -102,6 +102,9 @@ progress::-webkit-progress-bar{background:var(--fill)}progress::-webkit-progress
 
 /* place and stop */
 .hero{display:block;width:calc(100% + 32px);max-width:none;margin:0 -16px 16px;aspect-ratio:4/3;object-fit:cover;background:var(--fill)}
+/* works are shown whole, never cropped */
+.hero.whole{aspect-ratio:auto;height:auto;max-height:68vh;object-fit:contain}
+.where{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:12px 14px;border-radius:14px;background:var(--tint);color:var(--go)}.where b,.where small{display:block;line-height:1.35}.where small{color:var(--ink);font-size:15px}
 .bleed main{padding-top:var(--top)}
 .nopic{margin-top:60px}
 .bleed .lt{margin-bottom:4px}
