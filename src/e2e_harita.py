@@ -55,7 +55,7 @@ try:
     B=OUT+'/yedek.json';d.value.save_as(B);g.evaluate('localStorage.clear()');g.reload();g.click('#tabs >> text=Daha');g.locator('input[accept*=json]').set_input_files(B);g.wait_for_selector('text=Yedek geri yüklendi')
     g.click('#tabs >> text=Plan');g.wait_for_selector('.days');ok(g.locator('.stop .mark.disaridan').count()==1,'yedekten geri geldi')
     g.click('#tabs >> text=Rehber');g.fill('input[type=search]','Мавзолей');ok(g.locator('main .item').count()==1,'Rusca arama')
-    g.fill('input[type=search]','Fabergé');g.click('main .item');g.wait_for_timeout(300);shot('kart');g.click('#tabs >> text=Metro');g.wait_for_selector('.mmap');ok(True,'metro')
+    g.fill('input[type=search]','Fabergé');g.click('main .item');g.wait_for_timeout(300);shot('kart');g.click('#tabs >> text=Metro');g.wait_for_selector('.trip2');ok(True,'metro')
     g.click('#tabs >> text=Rehber');g.evaluate('scrollTo(0,900)');g.wait_for_timeout(200);g.evaluate("addEventListener('click',()=>window.y0=scrollY,{capture:true,once:true})");g.locator('.sight').nth(9).click();g.wait_for_selector('.hero');ok(g.evaluate('scrollY')==0,'kart basindan acilir');g.click('#back');g.wait_for_selector('.sights');g.wait_for_timeout(200);y=g.evaluate('[y0,scrollY]');ok(abs(y[0]-y[1])<5,f'geri donunce liste kaldigi yerde {y}')
     g.locator('.sight').first.click();g.wait_for_selector('.hero');g.click('.act:has-text("Gezdim")');g.go_back();g.wait_for_selector('.sights');ok(g.locator('.seen').count()>=1,'gezilen yer listede isaretli')
     g.goto(U+'#kur');g.locator('.field input').nth(0).fill('1500');g.locator('.field input').nth(1).fill('0,5');ok('750 lira' in g.inner_text('.sumline'),'kur cevirici')

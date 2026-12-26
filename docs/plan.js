@@ -238,5 +238,6 @@ export function make({byId,places,H,go,render,getPos,state,photo,story,credit,li
   }
   const placeActs=s=>{const b=act('tamam','Gezdim',()=>{const o=seen();if(o[s.id])delete o[s.id];else o[s.id]=1;write(SEEN,o);face()}),face=()=>b.setAttribute('aria-pressed',!!seen()[s.id]);face();
     return [act('yer','Haritada',()=>{V.src='yerler';V.filter='hepsi';V.area=areaOf(s.city,s.lat,s.lon);V.sel=s.id;V.leg=null;go('harita')},'main'),b]};
-  return {planView,stopView,mapView,more,placeActs,links,done,leave};
+  const showPlace=s=>{V.src='yerler';V.filter='hepsi';V.area=areaOf(s.city,s.lat,s.lon);V.sel=s.id;V.leg=null;go('harita')};
+  return {planView,stopView,mapView,more,placeActs,links,done,leave,showPlace};
 }

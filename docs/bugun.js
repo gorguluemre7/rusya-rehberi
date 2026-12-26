@@ -1,6 +1,7 @@
 // The "Bugün" part of the plan screen: which stop is next, how to get there, what to keep in mind today.
 import {el,icon,group,item,thumb,act,foldBox} from './ui.js';
-import {nearest,target} from './metro.js';
+import {nearest} from './metro.js';
+import {target} from './yol.js';
 const PIN='rehber-sira',LATE=60; // minutes behind the plan before a later stop is offered
 export const mins=t=>{const m=/^(\d{1,2})[.:](\d\d)/.exec(t||'');return m?+m[1]*60+ +m[2]:null};
 const dur=m=>m<60?`${m} dk`:`${Math.floor(m/60)} sa${m%60?` ${m%60} dk`:''}`;
@@ -54,11 +55,11 @@ export function todayView(P,tools){
     const s=byId[d.yer],w=where(d),from=before(g,c.n),info=()=>go('durak/'+d.id),clock=el('span',{className:'eta'});
     if(!preview){V.tick=()=>{clock.textContent=when(stops,c.n,now())};V.tick()}
     // no worked-out way (first stop of a day, or a hotel in between): the metro screen can still take over
-    const st=w&&!d.yol.length&&!['arac','tren'].includes(d.nasil)&&areaS(d)!=='S'?nearest(areaS(d),w.lat,w.lon):null;
+    const st=w&&!d.yol.length&&!['arac','tren'].includes(d.nasil)&&areaS(d)!=='S'?nearest(areaS(d),w.lat,w.lon,d.yer):null;
     const acts=[d.yol.length?act('yuru','Yol tarifi',()=>toMap(d,gi,true),'main'):null,w?act('yer','Haritada',()=>toMap(d,gi,false),d.yol.length?'':'main'):null,
-      st?act('metro','Metro yolu',()=>{target(areaS(d),st.i);go('metro')}):null,w||s?act('bilgi','Bilgi',info,w?'':'main'):null].filter(Boolean);
+      st?act('metro','Metro yolu',()=>{target(areaS(d),d.yer?{t:'yer',id:d.yer}:{t:'ist',i:st.i});go('metro')}):null,w||s?act('bilgi','Bilgi',info,w?'':'main'):null].filter(Boolean);
     const way=d.yol.length?[from?el('p',{className:'soft from',textContent:`${from.ad} durağından`}):null,...legLines(d)]:
-      [how(d)||st?el('p',{className:'leg'},icon(d.nasil||'metro'),el('span',{},how(d)?el('b',{textContent:how(d)}):null,st?el('small',{},`En yakın metro ${st.s[1]} (`,el('span',{lang:'ru',textContent:st.s[0]}),`), kuş uçuşu ${st.far}`):null)):null];
+      [how(d)||st?el('p',{className:'leg'},icon(d.nasil||'metro'),el('span',{},how(d)?el('b',{textContent:how(d)}):null,st?el('small',{},`En yakın metro ${st.s[1]} (`,el('span',{lang:'ru',textContent:st.s[0]}),`), ${st.far}`):null)):null];
     out.push(el('section',{className:'card next',ariaLabel:'Sıradaki durak'},
       s?.img?el('button',{className:'shotbtn',ariaLabel:`${d.ad}: fotoğraf ve bilgi`,onclick:info},el('img',{src:'d/'+s.img,alt:'',onerror:e=>e.target.parentNode.remove()})):null,
       el('p',{className:'when'},el('span',{textContent:['Sıradaki durak',d.saat].filter(Boolean).join(', ')}),clock),

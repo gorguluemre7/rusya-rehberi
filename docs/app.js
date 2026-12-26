@@ -1,4 +1,5 @@
-import {setup,view as metroView,near,target,dkm} from './metro.js';
+import {setup,doors,walkMin} from './metro.js';
+import {view as metroView,target,lines} from './yol.js';
 import {make} from './plan.js';
 import {el,icon,group,item,thumb,act,foldBox,search} from './ui.js';
 const $=(s)=>document.querySelector(s),view=$('#view');
@@ -80,8 +81,11 @@ function home(){
 }
 const getPos=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok(state.pos={lat:p.coords.latitude,lon:p.coords.longitude}),no,{enableHighAccuracy:true,timeout:20000,maximumAge:60000}):no());
 function metroNear(s){
-  const c=D.metro[s.city],n=near(c,s.lat,s.lon,2);if(n[0].d>3)return el('p',{className:'soft',textContent:'Yakınında metro yok.'});
-  return el('section',{},el('h2',{textContent:'En yakın metro'}),group(...n.filter((x,i)=>!i||x.d<1.6).map(x=>item({lead:'metro',title:c.s[x.i][1],ru:c.s[x.i][0],sub:`Kuş uçuşu ${dkm(x.d)}`,onclick:()=>{target(s.city,x.i);go('metro')}}))));
+  const c=D.metro[s.city],[first,...rest]=doors(c,{t:'yer',id:s.id}),show=()=>{target(s.city,{t:'yer',id:s.id});go('metro')};
+  if(!first)return el('p',{className:'soft',textContent:'Buraya metro gitmez.'});
+  const second=rest.find(x=>c.group[x[0]]!==c.group[first[0]]&&x[1]<=first[1]+400);
+  return el('section',{},el('h2',{textContent:'Metroyla gitmek için'}),group(...[first,second].filter(Boolean).map(([i,m])=>item({lead:'metro',title:el('span',{},el('b',{},...lines(c,i),c.s[i][1])),ru:c.s[i][0],sub:`Bu istasyondan yaklaşık ${walkMin(m)} dk yürü`,end:null}))),
+    el('button',{className:'alt',onclick:show},icon('metro'),'Metroyla nasıl giderim?'));
 }
 let talking=false;
 // photo and text of a place, shared by its own card and the plan stop
@@ -174,7 +178,7 @@ const credits=()=>['Kaynaklar',[el('p',{className:'soft',textContent:'Fotoğrafl
   el('ul',{className:'src'},...[...Y,...Object.values(W)].filter(s=>s.img).map(s=>el('li',{},s.tr+': ',el('a',{href:s.src,textContent:s.credit})))),
   el('p',{className:'soft',textContent:'Sokak haritası: © OpenStreetMap katkıcıları (ODbL), Protomaps karolarıyla ('+D.haritaTarih+'). Yürüyüş yolları: Overture Maps, OpenStreetMap verisiyle (ODbL). Çizim: Leaflet, protomaps-leaflet ve PMTiles (BSD). Metro istasyonlarının temel verisi: metrostations (MIT), güncellenerek kullanıldı. Tanıma modeli: OpenCLIP ViT-B/16 (LAION-400M). Çalıştırma: ONNX Runtime Web. İkisi de MIT lisanslıdır.'})]];
 
-const HOME={'':home,sonuc:result,plan:()=>X.planView(),harita:()=>X.mapView(),metro:()=>['Metro',[metroView(D.metro,getPos)]],daha:()=>X.more(),cumle:phrases,adres:places,kur:money,bilgi:info,kaynak:credits};
+const HOME={'':home,sonuc:result,plan:()=>X.planView(),harita:()=>X.mapView(),metro:()=>['Metro',[metroView(D.metro,{getPos,places:Y,byId,go,toMap:X.showPlace})]],daha:()=>X.more(),cumle:phrases,adres:places,kur:money,bilgi:info,kaynak:credits};
 function render(){
   if('speechSynthesis' in window)speechSynthesis.cancel();talking=false;X.leave();
   const h=location.hash.slice(1),tab=['','plan','harita','metro','daha'].includes(h),[t,k]=h.startsWith('yer/')&&byId[h.slice(4)]?detail(byId[h.slice(4)]):h.startsWith('muze/')&&D.eserler?.[h.slice(5)]?works(h.slice(5)):h.startsWith('eser/')&&W[h.slice(5)]?work(W[h.slice(5)]):h.startsWith('durak/')?X.stopView(h.slice(6)):(HOME[h]||home)();
@@ -222,4 +226,4 @@ for(const i of ['#cam','#lib'])$(i).onchange=e=>{const f=e.target.files[0];e.tar
 D=await(await fetch('guide.json')).json();
 G=D.sights;FILES=D.files;Y=[...G,...D.yerler];for(const s of Y)byId[s.id]=s;for(const [k,m] of Object.entries(D.eserler||{}))for(const e of m.eserler){e.yer=k;W[e.id]=e}
 X=make({byId,places:Y,H:D.harita,go,render:()=>render(),getPos,state,photo,story,credit,listen});state.city=load('rehber-sehir','M')==='P'?'P':'M';trail.push(shown);
-setup(D.metro);Object.defineProperty(D.metro,'date',{value:D.tarih,enumerable:false});ready=!(await missing()).length;render();
+setup(D.metro,D.yuru);Object.defineProperty(D.metro,'date',{value:D.tarih,enumerable:false});ready=!(await missing()).length;render();

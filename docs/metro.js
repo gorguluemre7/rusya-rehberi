@@ -1,10 +1,10 @@
 // Offline metro map and route finder. Everything here works from guide.json; nothing is fetched.
-import {el,icon,item,foldBox} from './ui.js';
-const fold=(s)=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
+import {el} from './ui.js';
 const RIDE=2.5,CHANGE=5; // minutes per stop and per change, a rough city average
 export const km=(a,b,c,d)=>Math.hypot((b-d)*Math.cos(a*Math.PI/180),a-c)*111.2;
-let ALL;
-export function setup(M){ALL=M;
+let ALL,WALK={};
+// walks: metres on real streets from a guide place to the stations around it, {place id: [[station name, line, metres]...]} (src/metro_yuru.py)
+export function setup(M,walks={}){ALL=M;WALK=walks;
   for(const c of Object.values(M)){
     c.g=c.s.map(()=>[]);
     c.h.forEach((l,li)=>{for(const p of l.p){const n=p.length;for(let i=0;i<n-1+(l.ring?1:0);i++){const a=p[i],b=p[(i+1)%n];c.g[a].push([b,RIDE,li]);c.g[b].push([a,RIDE,li])}}});
@@ -22,21 +22,45 @@ export function route(c,from,to){
   while(open.size){let u=-1;for(const i of open)if(u<0||d[i]<d[u])u=i;open.delete(u);
     if(B.has(u)){const path=[];for(let x=u;;){const p=prev[x];path.unshift([x,p?p[1]:null]);if(!p)break;x=p[0]}
       const legs=[];for(let i=1;i<path.length;i++){const [x,li]=path[i],last=legs[legs.length-1];if(li<0)continue;if(last&&last.li===li&&last.st[last.st.length-1]===path[i-1][0]&&(c.h[li].ring||c.h[li].p.some(p=>p.includes(last.st[0])&&p.includes(last.st[last.st.length-1])&&p.includes(x))))last.st.push(x);else legs.push({li,st:[path[i-1][0],x]})}
-      return {min:Math.round(d[u]),legs}}
+      return {min:Math.round(d[u]),legs,first:path[0][0],last:u}}
     for(const [v,w,li] of c.g[u]){if(li<0&&c.s[v][6])continue;if(d[u]+w<d[v]){d[v]=d[u]+w;prev[v]=[u,li];open.add(v)}}}
   return null;
 }
 // where the train is heading: the terminus, or on a ring line the stop after next
 export function heading(c,leg){
-  const l=c.h[leg.li],[a,b]=leg.st,p=l.p.find(p=>{const i=p.indexOf(a),j=p.indexOf(b);return i>=0&&j>=0&&(Math.abs(i-j)===1||l.ring)});
+  const l=c.h[leg.li],[a,b]=leg.st,p=l.p.find(p=>{const i=p.indexOf(a),j=p.indexOf(b);return i>=0&&j>=0&&(Math.abs(i-j)===1||l.ring)&&p.includes(leg.st.at(-1))});
   if(l.ring)return null;return p[p.indexOf(b)>p.indexOf(a)?p.length-1:0];
 }
-const chip=(c,li)=>{const l=c.h[li];return el('span',{className:'chip',textContent:l.n,style:`background:${l.c}`,title:l.a+' hattı'})};
+// dark figures on the light line colours
+export const inkOn=h=>{const [r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b>.36?'#121715':'#fff'};
+export const chip=(c,li)=>{const l=c.h[li];return el('span',{className:'chip',textContent:l.n,style:`background:${l.c};color:${inkOn(l.c)}`,title:l.a+' hattı'})};
 export function near(c,lat,lon,n=2){
   const seen=new Set();return c.s.map((s,i)=>({i,d:km(s[2],s[3],lat,lon)})).filter(x=>c.s[x.i][5]&&!c.s[x.i][6]).sort((a,b)=>a.d-b.d).filter(x=>{const k=c.s[x.i][0];if(seen.has(k))return false;seen.add(k);return true}).slice(0,n);
 }
-// the closest station to a place, null when there is none within 3 km
-export const nearest=(city,lat,lon)=>{const c=ALL?.[city],x=c&&near(c,lat,lon,1)[0];return x&&x.d<=3?{i:x.i,s:c.s[x.i],far:dkm(x.d)}:null};
+export const PACE=75; // metres a minute, the easy pace the day plan uses too
+const DETOUR=1.35; // streets against the straight line, where no real walk was worked out
+export const walkMin=m=>Math.max(1,Math.round(m/PACE));
+// stations to start from or to get off at for a point: a station, a guide place or a position on the ground. [[station, metres]...]
+export function doors(c,p){
+  if(p.t==='ist')return[[p.i,0]];
+  if(p.t==='yer')return(WALK[p.id]||[]).map(([ru,line,m])=>[c.s.findIndex(s=>s[0]===ru&&s[4]===line),m]).filter(x=>x[0]>=0&&!c.s[x[0]][6]);
+  return near(c,p.lat,p.lon,4).map(x=>[x.i,Math.round(x.d*1000*DETOUR)]);
+}
+// the easiest way between two points: walking, waiting and changes count, not only the ride
+export function trip(c,from,to){
+  let best=null;
+  for(const [a,ma] of doors(c,from))for(const [b,mb] of doors(c,to)){
+    if(c.group[a]===c.group[b])continue;const r=route(c,a,b);if(!r?.legs.length)continue;
+    const min=r.min+4+(ma+mb)/PACE,cost=min+4*(r.legs.length-1);if(!best||cost<best.cost)best={...r,cost,total:min,ma,mb};
+  }
+  return best;
+}
+// the station a place is reached from, null when the metro does not go there. id: a guide place whose walk is known
+export function nearest(city,lat,lon,id){
+  const c=ALL?.[city];if(!c)return null;
+  if(id in WALK){const [i,m]=doors(c,{t:'yer',id})[0]||[];return i==null?null:{i,s:c.s[i],far:`yürüyerek yaklaşık ${walkMin(m)} dk`}}
+  const x=near(c,lat,lon,1)[0];return x&&x.d<=3?{i:x.i,s:c.s[x.i],far:'kuş uçuşu '+dkm(x.d)}:null;
+}
 export const dkm=(d)=>d<1?`${Math.max(1,Math.round(d*10))*100} m`:`${d.toFixed(1).replace('.',',')} km`;
 
 export function map(c,sel,pick,miss){
@@ -65,7 +89,7 @@ export function map(c,sel,pick,miss){
     g.globalAlpha=1;
     const box=[],free=(x,y,w,h)=>!box.some(b=>x<b[0]+b[2]&&b[0]<x+w&&y<b[1]+b[3]&&b[1]<y+h);
     for(const i of [S.a,S.b]){if(i==null)continue;const [x,y]=q(i);g.beginPath();g.arc(x,y,r+5,0,7);g.lineWidth=3;g.strokeStyle=ink;g.stroke()}
-    for(const l of c.h){if(l.ring)continue;for(const p of l.p)for(const [i,j] of [[p[0],p[1]],[p[p.length-1],p[p.length-2]]]){if(deg[i]&&s<s0*3)continue;const [x,y]=q(i),[u,v]=q(j),d=Math.hypot(x-u,y-v)||1,a=x+(x-u)/d*16,b=y+(y-v)/d*16;g.font='700 11px -apple-system,system-ui,sans-serif';const w=Math.max(18,g.measureText(l.n).width+9);if(!free(a-w/2,b-9,w,18))continue;box.push([a-w/2,b-9,w,18]);g.fillStyle=l.c;g.beginPath();g.roundRect(a-w/2,b-9,w,18,6);g.fill();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(l.n,a,b+.5)}}
+    for(const l of c.h){if(l.ring)continue;for(const p of l.p)for(const [i,j] of [[p[0],p[1]],[p[p.length-1],p[p.length-2]]]){if(deg[i]&&s<s0*3)continue;const [x,y]=q(i),[u,v]=q(j),d=Math.hypot(x-u,y-v)||1,a=x+(x-u)/d*16,b=y+(y-v)/d*16;g.font='700 11px -apple-system,system-ui,sans-serif';const w=Math.max(18,g.measureText(l.n).width+9);if(!free(a-w/2,b-9,w,18))continue;box.push([a-w/2,b-9,w,18]);g.fillStyle=l.c;g.beginPath();g.roundRect(a-w/2,b-9,w,18,6);g.fill();g.fillStyle=inkOn(l.c);g.textAlign='center';g.textBaseline='middle';g.fillText(l.n,a,b+.5)}}
     g.textAlign='left';g.textBaseline='middle';
     const names=new Set(),first=[S.a,S.b,...(S.legs||[]).flatMap(L=>[L.st[0],L.st[L.st.length-1]])].filter(i=>i!=null),z=s/s0;
     for(const i of [...first,...on,...order]){const nm=c.s[i][0];if(names.has(nm+c.group[i]))continue;const key=first.includes(i);if(dim&&!on.has(i)&&z<3)continue;if(!key&&!dim&&z<1.8&&!deg[i]&&!end.has(i))continue;
@@ -90,47 +114,3 @@ export function map(c,sel,pick,miss){
   return {cv,ask,focus,zoom:f=>zoom(f,W/2,H/2),fit:()=>{fit();ask()}};
 }
 
-const MEM={city:'M',a:{},b:{}};
-export const target=(city,b)=>{MEM.city=city;MEM.b[city]=b};
-export function view(M,getPos){
-  map.M=M.M;const root=el('div');
-  const paint=()=>{
-    const k=MEM.city,c=M[k],out=el('div'),picks=el('div');let mp;
-    const sel=()=>{const a=MEM.a[k],b=MEM.b[k],r=a!=null&&b!=null&&c.group[a]!==c.group[b]?route(c,a,b):null;return{a,b,r,legs:r?.legs,path:r?.legs.length?[...new Set(r.legs.flatMap(l=>l.st))]:null}};
-    const S={v:sel()},update=(zoomTo)=>{S.v=sel();fields();steps();mp.ask();if(zoomTo&&S.v.path)mp.focus(S.v.path)};
-    const say=el('p',{className:'soft',role:'status',hidden:true});
-    const field=(key,title)=>{
-      const i=MEM[key][k],inp=el('input',{type:'search',placeholder:'İstasyon ara',value:i!=null?c.s[i][1]:'',autocomplete:'off'}),list=el('div',{className:'sugg'});
-      inp.onfocus=()=>inp.select();
-      inp.oninput=()=>{const t=fold(inp.value.trim());if(!t){delete MEM[key][k];S.v=sel();steps();mp.ask();list.replaceChildren();return}
-        const seen=new Set();list.replaceChildren(...c.s.map((s,i)=>i).filter(i=>fold(c.s[i][0]+' '+c.s[i][1]).includes(t)&&!seen.has(c.group[i])&&seen.add(c.group[i])).sort((a,b)=>fold(c.s[b][1]).startsWith(t)-fold(c.s[a][1]).startsWith(t)).slice(0,6).map(i=>opt(i,key,update)))};
-      return el('div',{className:'fld '+key},el('label',{},title,inp),i!=null?el('p',{className:'picked',lang:'ru'},...lines(i),c.s[i][0]):null,list)};
-    const lines=i=>[...new Set(c.s.map((_,j)=>j).filter(j=>c.group[j]===c.group[i]).map(j=>c.line[j]))].map(li=>chip(c,li));
-    const opt=(i,key,done)=>{const shut=c.s[i][6],b=item({title:el('span',{},el('b',{},...lines(i),c.s[i][1]),el('small',{lang:'ru',textContent:c.s[i][0]+(shut?' (kapalı)':'')})),end:null,onclick:()=>{MEM[key][k]=i;done(true)}});b.disabled=!!shut;return b};
-    const tell=t=>{say.hidden=!t;say.textContent=t};
-    const nearBtn=el('button',{className:'round',ariaLabel:'En yakın istasyondan başla',onclick:async()=>{tell('Konum alınıyor.');try{const p=await getPos(),n=near(c,p.lat,p.lon,1)[0];if(n.d>30){tell('Telefon seni bu şehirde göstermiyor. İstasyonu yazarak seç.');return}MEM.a[k]=n.i;update(true);tell(`En yakın istasyon: ${c.s[n.i][1]}, ${dkm(n.d)} uzakta.`)}catch{tell('Konum alınamadı. Yeniden dene.')}}},icon('konum'));
-    const swap=el('button',{className:'round',ariaLabel:'Yönü değiştir',onclick:()=>{[MEM.a[k],MEM.b[k]]=[MEM.b[k],MEM.a[k]];update(true)}},icon('degis'));
-    const fbox=el('div',{className:'grow'}),fields=()=>fbox.replaceChildren(field('a','Nereden'),field('b','Nereye'));
-    const sbox=el('div',{role:'status'}),steps=()=>{const {a,b,r}=S.v;sbox.replaceChildren();if(a==null||b==null)return;
-      if(!r){sbox.append(el('p',{className:'card',textContent:c.group[a]===c.group[b]?'Başlangıç ve varış aynı istasyon.':'Bu iki istasyon arasında yol bulunamadı.'}));return}
-      if(!r.legs.length){sbox.append(el('p',{className:'card',textContent:'Bu iki istasyon birbirine yaya geçidiyle bağlı. Trene binmeden yürüyebilirsin.'}));return}
-      const n=r.legs.reduce((x,l)=>x+l.st.length-1,0);
-      sbox.append(el('div',{className:'card'},el('div',{className:'sum'},...[[`~${Math.max(5,Math.round(r.min/5)*5)}`,'dakika'],[n,'durak'],[r.legs.length-1,'aktarma']].map(([a,b])=>el('div',{},el('b',{textContent:a}),el('small',{textContent:b})))),
-        el('ol',{className:'steps'},...r.legs.map((L,j)=>{const x=L.st[0],y=L.st[L.st.length-1],h=heading(c,L),m=L.st.length-1;
-          return el('li',{},j?r.legs[j-1].st.at(-1)===x?el('p',{className:'soft',textContent:'Aynı istasyonda diğer yöne giden trene geç.'}):el('p',{className:'soft'},'Aktarma: ',el('b',{lang:'ru',textContent:c.s[x][0]}),' istasyonuna yürü.'):null,
-            el('p',{},chip(c,L.li),el('b',{lang:'ru',textContent:c.s[x][0]}),el('small',{textContent:c.s[x][1]})),
-            el('p',{className:'soft'},h!=null?'Tabelada yön: ':'Halka hat. Sıradaki durak: ',el('b',{lang:'ru',textContent:c.s[h??L.st[1]][0]}),`. ${m} durak git, şurada in:`),
-            el('p',{},el('b',{lang:'ru',textContent:c.s[y][0]}),el('small',{textContent:c.s[y][1]})))})),
-        el('p',{className:'foot',textContent:'Süre durak sayısından hesaplanan bir tahmindir.'})))};
-    mp=map(c,()=>S.v,i=>{const card=el('div',{className:'spot'},el('p',{},...lines(i),el('b',{lang:'ru',textContent:c.s[i][0]}),el('small',{textContent:c.s[i][1]+(c.s[i][6]?'. Onarım için kapalı.':'')})));
-      const shut=()=>picks.replaceChildren();if(c.s[i][6])card.append(el('button',{className:'alt',textContent:'Kapat',onclick:shut}));else card.append(el('div',{className:'two'},...[['a','Buradan başla','alt'],['b','Buraya git','go']].map(([q,t,k2])=>el('button',{className:k2,textContent:t,onclick:()=>{MEM[q][k]=i;shut();update(true)}}))));picks.replaceChildren(card)},()=>picks.replaceChildren());
-    fields();steps();
-    out.append(el('div',{className:'seg',role:'group',ariaLabel:'Şehir'},...[['M','Moskova'],['P','St. Petersburg']].map(([q,t])=>{const b=el('button',{textContent:t,onclick:()=>{MEM.city=q;paint()}});b.setAttribute('aria-pressed',q===k);return b})),
-      el('div',{className:'card trip2'},fbox,el('div',{className:'side'},nearBtn,swap)),say,sbox,el('div',{className:'mwrap'},mp.cv,el('div',{className:'tools'},el('div',{className:'pad'},...[['sigdir','Hepsini sığdır',()=>mp.fit()],['arti','Yakınlaştır',()=>mp.zoom(1.7)],['eksi','Uzaklaştır',()=>mp.zoom(1/1.7)]].map(([i,l,f])=>el('button',{ariaLabel:l,onclick:f},icon(i))))),picks),
-      el('p',{className:'foot',textContent:'Seçmek için haritada bir istasyona dokun. Harita ölçekli değildir.'}),
-      foldBox('Hatlar',`${c.h.length} hat`,el('ul',{className:'lines'},...c.h.map((l,li)=>el('li',{},chip(c,li),el('span',{textContent:l.a}))))),
-      foldBox('Bilmen iyi olur','Ücret, saatler ve kapanışlar',...c.n.map(t=>el('p',{textContent:t}))),el('p',{className:'foot',textContent:`İstasyon bilgileri ${M.date||''} tarihli. Kapanışlar değişebilir.`}));
-    root.replaceChildren(out);
-  };
-  paint();return root;
-}
