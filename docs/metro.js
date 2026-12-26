@@ -3,7 +3,8 @@ import {el,icon,item,foldBox} from './ui.js';
 const fold=(s)=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
 const RIDE=2.5,CHANGE=5; // minutes per stop and per change, a rough city average
 export const km=(a,b,c,d)=>Math.hypot((b-d)*Math.cos(a*Math.PI/180),a-c)*111.2;
-export function setup(M){
+let ALL;
+export function setup(M){ALL=M;
   for(const c of Object.values(M)){
     c.g=c.s.map(()=>[]);
     c.h.forEach((l,li)=>{for(const p of l.p){const n=p.length;for(let i=0;i<n-1+(l.ring?1:0);i++){const a=p[i],b=p[(i+1)%n];c.g[a].push([b,RIDE,li]);c.g[b].push([a,RIDE,li])}}});
@@ -34,6 +35,8 @@ const chip=(c,li)=>{const l=c.h[li];return el('span',{className:'chip',textConte
 export function near(c,lat,lon,n=2){
   const seen=new Set();return c.s.map((s,i)=>({i,d:km(s[2],s[3],lat,lon)})).filter(x=>c.s[x.i][5]&&!c.s[x.i][6]).sort((a,b)=>a.d-b.d).filter(x=>{const k=c.s[x.i][0];if(seen.has(k))return false;seen.add(k);return true}).slice(0,n);
 }
+// the closest station to a place, null when there is none within 3 km
+export const nearest=(city,lat,lon)=>{const c=ALL?.[city],x=c&&near(c,lat,lon,1)[0];return x&&x.d<=3?{i:x.i,s:c.s[x.i],far:dkm(x.d)}:null};
 export const dkm=(d)=>d<1?`${Math.max(1,Math.round(d*10))*100} m`:`${d.toFixed(1).replace('.',',')} km`;
 
 export function map(c,sel,pick,miss){
