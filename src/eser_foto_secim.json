@@ -178,5 +178,80 @@
   "foto": "w_kehribar",
   "kaynak": "Branson DeCou, yaklaşık 1931, savaşta kaybolan özgün oda, kamu malı, Wikimedia Commons",
   "src": "https://commons.wikimedia.org/wiki/File:Catherine_Palace_interior_-_Amber_Room_(1).jpg"
+ },
+ "kargalar": {
+  "foto": "w_kargalar",
+  "kaynak": "kamu malı, Wikimedia Commons",
+  "src": "https://commons.wikimedia.org/wiki/File:Aleksey_Savrasov_-_%D0%93%D1%80%D0%B0%D1%87%D0%B8_%D0%BF%D1%80%D0%B8%D0%BB%D0%B5%D1%82%D0%B5%D0%BB%D0%B8_-_Google_Art_Project.jpg"
+ },
+ "zvenigorod": {
+  "foto": "w_zvenigorod",
+  "kaynak": "shakko, CC BY-SA 3.0, Wikimedia Commons",
+  "src": "https://commons.wikimedia.org/wiki/File:Zvenigorodskiy_chin_(Tretyakov_gallery)_-_by_shakko_01.JPG"
+ },
+ "anna_taci": {
+  "foto": "w_anna_taci",
+  "kaynak": "shakko, CC BY-SA 4.0, Wikimedia Commons",
+  "src": "https://commons.wikimedia.org/wiki/File:Anna_of_Russia%27s_crown_(1730,_Kremlin_museum)_by_shakko_04blackened.jpg"
+ },
+ "kolivan": {
+  "foto": "w_kolivan",
+  "kaynak": "Hajotthu, CC BY-SA 3.0, Wikimedia Commons",
+  "src": "https://commons.wikimedia.org/wiki/File:Revnev-Jaspis-Vase_St._Petersburg_Eremitage.JPG"
+ },
+ "monomah": {
+  "foto": "w_monomah",
+  "kaynak": "shakko, CC BY-SA 4.0, Wikimedia Commons",
+  "src": "https://commons.wikimedia.org/wiki/File:Monomakh%27s_Cap_-_by_shakko_01.JPG"
+ },
+ "lunohod": {
+  "foto": "w_lunohod",
+  "kaynak": "Armael, CC0, Wikimedia Commons",
+  "src": "https://commons.wikimedia.org/wiki/File:Lunokhod_1_moon_rover_(MMA_2011)_(1).JPG"
+ },
+ "benois": {
+  "foto": "w_benois",
+  "kaynak": "kamu malı, Wikimedia Commons",
+  "src": "https://commons.wikimedia.org/wiki/File:Madonna_benois_01.jpg"
+ },
+ "sk1": {
+  "foto": "w_sk1",
+  "kaynak": "Armael, CC BY-SA 3.0, Wikimedia Commons",
+  "src": "https://commons.wikimedia.org/wiki/File:SK_1_space_suit_(MMA_2011)_(1).JPG"
+ },
+ "collins": {
+  "foto": "w_collins",
+  "kaynak": "Benjamín Núñez González, CC BY-SA 4.0, Wikimedia Commons",
+  "src": "https://commons.wikimedia.org/wiki/File:Spacesuit_of_Michael_Collins,_Moscow,_Russia,_2016_03.jpg"
+ },
+ "sputnik": {
+  "foto": "w_sputnik",
+  "kaynak": "Steve Jurvetson, CC BY 2.0, Wikimedia Commons",
+  "src": "https://commons.wikimedia.org/wiki/File:Sputnik-1_full_scale_model.jpg"
+ },
+ "sibirya": {
+  "foto": "w_sibirya",
+  "kaynak": "shakko, CC BY-SA 3.0, Wikimedia Commons",
+  "src": "https://commons.wikimedia.org/wiki/File:Trans-Siberian_Railway_(Faberge_egg)_02_by_shakko.jpg"
+ },
+ "mesih": {
+  "foto": "w_mesih",
+  "kaynak": "kamu malı, Wikimedia Commons",
+  "src": "https://commons.wikimedia.org/wiki/File:%D0%90%D0%BB%D0%B5%D0%BA%D1%81%D0%B0%D0%BD%D0%B4%D1%80_%D0%90%D0%BD%D0%B4%D1%80%D0%B5%D0%B5%D0%B2%D0%B8%D1%87_%D0%98%D0%B2%D0%B0%D0%BD%D0%BE%D0%B2_-_%D0%AF%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5_%D0%A5%D1%80%D0%B8%D1%81%D1%82%D0%B0_%D0%BD%D0%B0%D1%80%D0%BE%D0%B4%D1%83_(%D0%AF%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5_%D0%9C%D0%B5%D1%81%D1%81%D0%B8%D0%B8)_-_Google_Art_Project.jpg"
+ },
+ "tavuk": {
+  "foto": "w_tavuk",
+  "kaynak": "Михаил Овчинников, CC BY-SA 4.0, Wikimedia Commons",
+  "src": "https://commons.wikimedia.org/wiki/File:%D0%AF%D0%B9%D1%86%D0%BE_%22%D0%9A%D1%83%D1%80%D0%BE%D1%87%D0%BA%D0%B0%22.JPG"
+ },
+ "cift_taht": {
+  "foto": "w_cift_taht",
+  "kaynak": "shakko, CC BY-SA 4.0, Wikimedia Commons",
+  "src": "https://commons.wikimedia.org/wiki/File:Double_throne_of_Russia_01_by_shakko.jpg"
+ },
+ "elmas_taht": {
+  "foto": "w_elmas_taht",
+  "kaynak": "shakko, CC BY-SA 4.0, Wikimedia Commons",
+  "src": "https://commons.wikimedia.org/wiki/File:Alexis_I_of_Russia%27s_throne_02_by_shakko.jpg"
  }
 }
