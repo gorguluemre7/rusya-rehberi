@@ -140,6 +140,18 @@ progress::-webkit-progress-bar{background:var(--fill)}progress::-webkit-progress
 .mark[class*=" "]:not(.dot):not(.opt){border-color:transparent}.mark.opt{border-style:dashed;border-color:var(--soft)}
 .stop.quiet b{font-weight:500}
 
+/* today */
+.next{overflow:hidden}.next h2{font-size:24px;letter-spacing:-.015em;margin:0 0 2px}
+.shotbtn{display:block;width:calc(100% + 32px);margin:-16px -16px 14px;background:var(--fill)}.shotbtn img{display:block;width:100%;aspect-ratio:2/1;object-fit:cover}
+.when{display:flex;justify-content:space-between;gap:12px;margin:0 0 4px;font-size:15px;font-weight:600;color:var(--soft)}.eta{color:var(--go);text-align:right}
+.next .soft{margin:4px 0 0}.legs{margin:14px 0 16px}.legs .from{margin:0 0 4px;font-size:14px}
+.leg{display:flex;gap:12px;align-items:flex-start;margin:0;padding:6px 0}.leg .ic{color:var(--go)}.leg b,.leg small{display:block}.leg small{color:var(--soft);font-size:14px;line-height:1.4}
+.next .acts{margin:14px 0}.next .act:not(.main){background:var(--tint)}.next .states,.next .go{margin:14px 0 0}
+.undo{display:flex;align-items:center;gap:12px;min-height:48px;padding:2px 14px;margin:0 0 12px;border-radius:14px;background:var(--fill);font-size:15px;line-height:1.3}.undo button{flex:none;min-height:44px;color:var(--go);font-weight:600}
+.notes p{margin:0 0 10px;font-size:15px}
+.trip .aside{position:relative;margin:0;padding:0 0 8px 88px;font-size:14px;line-height:1.4;color:var(--soft)}.trip .aside::before{content:"";position:absolute;left:65px;top:0;bottom:0;border-left:2px solid var(--line)}
+.fold>.item{width:auto;margin:0}
+
 /* directions */
 .ride{margin:0;padding:10px 0}.ride+.ride,.turns+.ride{border-top:1px solid var(--line)}
 .ride small{display:block;color:var(--soft);font-size:14px}
