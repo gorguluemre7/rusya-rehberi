@@ -18,6 +18,7 @@ for k,m in D['eserler'].items():
     for e in m['eserler']:e.update(EF.get(e['id'],{}))
 W=[e for m in D['eserler'].values() for e in m['eserler']];assert len(W)==len({e['id'] for e in W})
 have={f['n'] for f in D['files']};assert all(e['img'] in have for e in W if 'img' in e)
+D['yuru']=json.load(open(SRC+'/metro_yuru.json'));assert set(D['yuru'])==set(ids),'metro_yuru.py yeniden çalışmalı'
 for a in sys.argv[1:]:
     k,p=a.split('=',1);b=open(p,'rb').read();H[k]=dict(files=[])
     for i in range(0,len(b),12_000_000):

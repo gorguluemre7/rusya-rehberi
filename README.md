@@ -12,6 +12,8 @@ Tarayıcı testi: `python3 src/e2e_harita.py` (gerekirse `CHROMIUM=/yol/chrome`)
 
 "Bugün" ekranında sıradaki durağı seçen kuralın testi: `node src/bugun_test.mjs`.
 
+Metro ekranı: yol bulma `src/app/metro.js`, ekran `src/app/yol.js`. Yerlerden istasyonlara yürüme mesafeleri `src/metro_yuru.py` ile bir kez hesaplanır (`src/metro_yuru.json`); yer ekleyince yeniden çalıştırılır. Testler: `node src/metro_test.mjs` ve `python3 src/e2e_metro.py`.
+
 Ek yerlere fotoğraf ve tanıma verisi `src/yer_foto.py` ile bir kez eklenir (seçimler: `src/yer_foto_secim.json`), ardından `yenile.py` çalışır.
 
 Müzelerin öne çıkan eserleri `src/eserler.json` dosyasındadır; salon ve anlatımı değiştirince `yenile.py` yeterlidir. Eser fotoğrafları `src/eser_foto.py` ile eklenir (seçimler, sahipler ve lisanslar: `src/eser_foto_secim.json`), ardından `yenile.py` çalışır. Fotoğrafla tanıma eserleri kapsamaz.
