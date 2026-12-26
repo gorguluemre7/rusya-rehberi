@@ -10,6 +10,8 @@ Uygulama kodunu, ek yerleri (`src/yerler.json`) veya harita paketlerini değişt
 Harita paketleri `pmtiles extract` ile, en fazla 15. yakınlaştırma düzeyinde kesilir: Moskova `37.50,55.66,37.70,55.85`, Petersburg `30.17,59.85,30.42,59.99`, Puşkin `30.36,59.69,30.45,59.74`.
 Tarayıcı testi: `python3 src/e2e_harita.py` (gerekirse `CHROMIUM=/yol/chrome`).
 
+"Bugün" ekranında sıradaki durağı seçen kuralın testi: `node src/bugun_test.mjs`.
+
 Ek yerlere fotoğraf ve tanıma verisi `src/yer_foto.py` ile bir kez eklenir (seçimler: `src/yer_foto_secim.json`), ardından `yenile.py` çalışır.
 
 Tanımanın "eminim / emin değilim" kararı, rehberde olmayan yerlerin parmak izleri ve yeni referans fotoğraflar `src/tani.py` ile hesaplanır (veri: `src/data/tani.npz`, fotoğraf içermez). `python3 src/tani.py` yalnızca ölçer, `--write` sonucu `docs/` içine yazar; ardından `yenile.py` çalışır. Uygulanmış bir `docs/` üzerinde yeniden çalışmaz.

@@ -2,6 +2,7 @@
 import {packState,packDownload,packDelete,mount,AREA,areaOf} from './harita.js';
 import {km,dkm} from './metro.js';
 import {el,icon,group,item,thumb,act,foldBox} from './ui.js';
+import {todayView,stale} from './bugun.js';
 const PLAN='rehber-plan',MARK='rehber-durum',SEEN='rehber-gezilen',KEEP=['rehber-adresler','rehber-kur'];
 export const STATES={gezdim:['tamam','Gezdim','✓'],disaridan:['gor','Dışarıdan gördüm','◐'],atladim:['kapat','Atladım','✕'],sonra:['sonra','Sonra','↷']};
 const KIND={gezi:'Ziyaret',mola:'Mola',ulasim:'Ulaşım',bilgi:'Hazırlık'},HOW={yuru:'Yürüyüş',metro:'Metro',otobus:'Otobüs',tren:'Tren',arac:'Araç'};
@@ -40,7 +41,7 @@ export function make({byId,places,H,go,render,getPos,state,photo,story,credit,li
   const areaS=d=>{const w=where(d),s=byId[d.yer];return w?areaOf(d.sehir||s?.city||(w.lat>58?'P':'M'),w.lat,w.lon):''};
   const day=t=>new Date(t+'T12:00').toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'});
   const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
-  const V={day:null,area:'M',filter:'hepsi',src:'yerler',sel:null,leg:null};
+  const V={mode:null,day:null,area:'M',filter:'hepsi',src:'yerler',sel:null,leg:null};
   const pickDay=()=>{if(!P)return 0;if(V.day==null||V.day>=P.gunler.length){const i=P.gunler.findIndex(g=>g.tarih===today());V.day=i<0?0:i}return V.day};
   const find=id=>{for(const [i,g] of (P?.gunler||[]).entries()){const n=g.duraklar.findIndex(d=>d.id===id);if(n>=0)return{g,i,n,d:g.duraklar[n]}}return null};
   // optional stops, breaks and travel do not count towards progress
@@ -65,7 +66,7 @@ export function make({byId,places,H,go,render,getPos,state,photo,story,credit,li
         const a=Array.isArray(j.adresler)?j.adresler.filter(x=>x&&typeof x.a==='string').map(x=>({n:str(x.n,120)||'Adres',a:str(x.a,600)})):[];
         if(p)write(PLAN,p);write(MARK,m);write(SEEN,s);write(KEEP[0],a);if(typeof j.kur==='string')write(KEEP[1],str(j.kur,20));
       }else write(PLAN,p);
-      if(p){P=p;V.day=null}
+      if(p){P=p;V.day=V.mode=V.undo=null;V.step=0}
       say(backup?'Yedek geri yüklendi.':`Plan yüklendi: ${p.gunler.length} gün. İşaretlerin korundu.`,true);
     }).catch(e=>say(e instanceof SyntaxError?'Dosya okunamadı. Doğru dosyayı seçtiğinden emin ol.':e.name==='QuotaExceededError'?'Telefonda yer kalmadığı için kaydedilemedi.':e.message,false));
   }
@@ -84,15 +85,28 @@ export function make({byId,places,H,go,render,getPos,state,photo,story,credit,li
         el('span',{},el('b',{textContent:d.ad}),d.ru?el('small',{lang:'ru',textContent:d.ru}):null,el('small',{textContent:[d.istege?'İsteğe bağlı':'',d.sure].filter(Boolean).join(', ')})),
         s?.img?thumb(s):null)];
   }
+  // one line for each part of the way to a stop
+  const legLines=d=>d.yol.map(l=>{
+    const [ic,b,s]=l.tur==='metro'?['metro',`Metro: ${l.binis?.[1]||''} – ${l.inis?.[1]||''}`,el('small',{},ruTag(`${l.binis?.[0]||''} – ${l.inis?.[0]||''}`),`, hat ${l.hat.join(' ve ')}${l.dk?`, yaklaşık ${l.dk} dk`:''}`)]:
+      l.tur==='otobus'?['otobus','Otobüs',null]:l.tur==='ic'?['yuru','Kremlin içinde yürüyüş',null]:
+      ['yuru',l.m<NEAR?'Hemen yanında':`${mt(l.m)} yürüyüş, ${mins(l.m)}`,l.hedef?.[1]?el('small',{textContent:`${l.hedef[1]} yönüne`}):null];
+    return el('p',{className:'leg'},icon(ic),el('span',{},el('b',{textContent:b}),s))});
+  const toMap=(d,i,leg)=>{V.src='gun';V.day=i;V.area=areaS(d);V.sel=leg?null:d.id;V.leg=leg?d.id:null;V.filter='hepsi';go('harita')};
+  const onToday=()=>!!P&&(V.mode??(P.gunler.some(g=>g.tarih===today())?'bugun':'gunler'))==='bugun';
+  // coming back to the app: move on only then, never under the person's finger
+  document.addEventListener('visibilitychange',()=>{if(document.hidden||location.hash!=='#plan'||!onToday())return;if(stale(P,V,marks(),today()))render();else V.tick?.()});
+  setInterval(()=>{if(!document.hidden&&location.hash==='#plan')V.tick?.()},30000);
   const total=g=>g.duraklar.reduce((a,d)=>a+walked(d.yol),0);
   const number=g=>{let n=0;const o={};for(const d of g.duraklar)if(where(d))o[d.id]=++n;return o};
   function planView(){
     const msg=el('p',{className:'soft',role:'status',textContent:takeMsg()});
     if(!P)return ['Plan',[el('div',{className:'card'},el('h2',{textContent:'Gezi planını yükle'}),el('p',{className:'soft',textContent:'Plan dosyanı bir kez seç. Yalnızca bu telefona kaydedilir, siteye ya da internete gönderilmez.'}),chooser('Plan yükle','go',msg),msg)]];
+    const seg=el('div',{className:'seg',role:'group',ariaLabel:'Görünüm'},...[['bugun','Bugün'],['gunler','Bütün günler']].map(([k,t])=>{const c=el('button',{textContent:t,onclick:()=>{V.mode=k;if(k==='gunler')V.day=null;render();scrollTo(0,0)}});c.setAttribute('aria-pressed',(k==='bugun')===onToday());return c}));
+    if(onToday())return ['Plan',[seg,...todayView(P,{byId,marks,setMark,today,day,count,number,where,areaS,before,how,legLines,stopRow,wayText,wayNote,buttons,toMap,go,render,V,STATES})]];
     const i=pickDay(),g=P.gunler[i],[a,b]=count(g),no=number(g),w=total(g),all=P.gunler.reduce((s,x)=>{const c=count(x);return[s[0]+c[0],s[1]+c[1]]},[0,0]);
     const chips=el('div',{className:'days',role:'group',ariaLabel:'Gün'},...P.gunler.map((x,k)=>{const c=el('button',{onclick:()=>{V.day=k;render()}},el('b',{textContent:+x.tarih.slice(8)}),el('small',{textContent:new Date(x.tarih+'T12:00').toLocaleDateString('tr-TR',{weekday:'short'})}));c.setAttribute('aria-pressed',k===i);return c}));
     requestAnimationFrame(()=>{const c=chips.children[i];if(c)chips.scrollLeft=c.offsetLeft-chips.clientWidth/2+c.clientWidth/2});
-    return ['Plan',[chips,el('div',{className:'day'},el('h2',{textContent:day(g.tarih)}),el('p',{textContent:g.ad})),
+    return ['Plan',[seg,chips,el('div',{className:'day'},el('h2',{textContent:day(g.tarih)}),el('p',{textContent:g.ad})),
       el('div',{className:'prog'},el('progress',{max:b||1,value:a,ariaLabel:'Bugünkü ilerleme'}),el('div',{},el('span',{textContent:`${a}/${b} yer gezildi`}),el('span',{textContent:`Gezi boyunca ${all[0]}/${all[1]}`}))),
       g.duraklar.some(where)?el('button',{className:'alt',onclick:()=>{V.src='gun';V.area='';V.sel=V.leg=null;go('harita')}},icon('harita'),'Bu günü haritada göster'):null,
       g.not?el('p',{className:'note',textContent:g.not}):null,el('div',{className:'trip'},...g.duraklar.flatMap(d=>stopRow(d,no[d.id]))),
@@ -127,7 +141,7 @@ export function make({byId,places,H,go,render,getPos,state,photo,story,credit,li
   const wayNote=()=>el('p',{className:'foot',textContent:'Rota sokak verisinden önceden hesaplandı. Kapalı geçit, çalışma ya da kar görürsen haritadaki sokakları izle. Tanınacak yerler harita verisinden alındı, dükkânlar değişmiş olabilir.'});
   function stopView(id){
     const f=find(id);if(!f)return planView();const {g,i,n,d}=f,w=where(d),s=byId[d.yer];V.day=i;
-    const from=before(g,n),show=leg=>{V.src='gun';V.area=areaS(d);V.sel=leg?null:d.id;V.leg=leg?d.id:null;V.filter='hepsi';go('harita')};
+    const from=before(g,n),show=leg=>toMap(d,i,leg);
     const acts=[d.yol.length?act('yuru','Yol tarifi',()=>show(true),'main'):null,w?act('yer','Haritada',()=>show(false),d.yol.length?'':'main'):null,s?listen(s):null].filter(Boolean);
     return [d.ad,[photo(s),el('h1',{className:'lt',textContent:d.ad}),d.ru?el('p',{className:'ru',lang:'ru',textContent:d.ru}):null,
       el('p',{className:'meta',textContent:[day(g.tarih),d.saat,d.sure,d.tur!=='gezi'?KIND[d.tur]:'',d.istege?'isteğe bağlı':''].filter(Boolean).join(', ')}),

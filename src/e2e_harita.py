@@ -6,7 +6,7 @@ if not PLAN:
     # invented way along the Griboyedov canal, only to exercise the screens
     YOL=[dict(tur='yuru',m=420,cizgi=[[59.9399,30.3289],[59.9378,30.3268],[59.9358,30.3259]],adim=[dict(t='Güneye doğru başla',m=250,k=[59.9399,30.3289],s='набережная канала Грибоедова'),dict(t='Sağa dön',m=170,k=[59.9378,30.3268],s='Невский проспект',i='Дом Зингера',c='kitapçı',y='sağında')])]
     YOL2=[dict(tur='yuru',m=300,cizgi=[[59.9358,30.3259],[59.9352,30.3275]],adim=[],hedef=['Невский проспект','Nevski Prospekt']),dict(tur='metro',dk=7,cizgi=[[59.9352,30.3275],[59.9563,30.3188]],binis=['Невский проспект','Nevski Prospekt'],inis=['Горьковская','Gorkovskaya'],hat=['2']),dict(tur='uçak',cizgi='bozuk')]
-    PLAN=OUT+'/plan.json';st=lambda i,ad,yer,**k:dict(id=i,ad=ad,yer=yer,saat='10.00',tur='gezi',**k)
+    PLAN=OUT+'/plan.json';st=lambda i,ad,yer,**k:dict(id=i,ad=ad,yer=yer,saat={'b':'11.00','c':'12.00'}.get(i,'10.00'),tur='gezi',**k)
     json.dump(dict(format='rusya-rehberi-plan',v=1,ad='Örnek',gunler=[
         dict(tarih='2030-01-01',ad='Örnek gün',duraklar=[st('a','Kilise, dışarıdan','kanli_kilise'),st('b','Singer Evi','singer',nasil='yuru',yol=YOL),st('c','Avrora','aurora',istege=True,nasil='metro',yol=YOL2),dict(id='m',ad='Mola',tur='mola')]),
         dict(tarih='2030-01-02',ad='İkinci gün',duraklar=[st('d','Kilise, içeri','kanli_kilise'),st('e','GUM','gum'),st('f','Saray','katerina')])]),open(PLAN,'w'))
@@ -56,10 +56,21 @@ try:
     g.click('#tabs >> text=Plan');g.wait_for_selector('.days');ok(g.locator('.stop .mark.disaridan').count()==1,'yedekten geri geldi')
     g.click('#tabs >> text=Rehber');g.fill('input[type=search]','Мавзолей');ok(g.locator('main .item').count()==1,'Rusca arama')
     g.fill('input[type=search]','Fabergé');g.click('main .item');g.wait_for_timeout(300);shot('kart');g.click('#tabs >> text=Metro');g.wait_for_selector('.mmap');ok(True,'metro')
-    g.click('#tabs >> text=Rehber');g.evaluate('scrollTo(0,900)');g.wait_for_timeout(200);g.locator('.sight').nth(9).click();g.wait_for_selector('.hero');ok(g.evaluate('scrollY')==0,'kart basindan acilir');g.click('#back');g.wait_for_selector('.sights');g.wait_for_timeout(200);ok(abs(g.evaluate('scrollY')-900)<5,'geri donunce liste kaldigi yerde')
+    g.click('#tabs >> text=Rehber');g.evaluate('scrollTo(0,900)');g.wait_for_timeout(200);g.evaluate("addEventListener('click',()=>window.y0=scrollY,{capture:true,once:true})");g.locator('.sight').nth(9).click();g.wait_for_selector('.hero');ok(g.evaluate('scrollY')==0,'kart basindan acilir');g.click('#back');g.wait_for_selector('.sights');g.wait_for_timeout(200);y=g.evaluate('[y0,scrollY]');ok(abs(y[0]-y[1])<5,f'geri donunce liste kaldigi yerde {y}')
     g.locator('.sight').first.click();g.wait_for_selector('.hero');g.click('.act:has-text("Gezdim")');g.go_back();g.wait_for_selector('.sights');ok(g.locator('.seen').count()>=1,'gezilen yer listede isaretli')
     g.goto(U+'#kur');g.locator('.field input').nth(0).fill('1500');g.locator('.field input').nth(1).fill('0,5');ok('750 lira' in g.inner_text('.sumline'),'kur cevirici')
     g.goto(U+'#adres');g.locator('.field input').fill('Otel');g.locator('.field textarea').fill('Невский проспект, 1');g.click('text=Kaydet');g.click('text=Taksiciye göster');g.wait_for_selector('dialog[open]');g.click('text=Kapat');ok(g.locator('main .card h2:text-is("Otel")').count()==1,'adres kaydi')
+    # the "Bugün" part on an invented trip day; a preview before the trip
+    g.goto(U+'#plan');g.click('.seg >> text=Bugün');g.wait_for_selector('.next');shot('bugun-once');ok(g.locator('.states').count()==0,'geziden once yalniz deneme gorunumu')
+    if len(sys.argv)<2:
+        import datetime;T=lambda h:g.clock.set_fixed_time(datetime.datetime(2030,1,1,h,5));nxt=lambda:g.inner_text('.next h2')
+        g.evaluate("localStorage.removeItem('rehber-durum')");T(10);g.reload();g.wait_for_selector('.next');shot('bugun');ok(g.locator('.seg [aria-pressed=true]').inner_text()=='Bugün','gezi gunu Bugün acilir')
+        first=nxt();g.click('.states >> text=Gezdim');ok(nxt()!=first and g.evaluate('scrollY')==0,'isaretleyince sonraki durak gelir')
+        g.click('text=Geri al');ok(nxt()==first,'geri al');T(12);g.reload();g.wait_for_selector('.next');ok(nxt()==first,'geri alinan durak yeniden acinca da sirada')
+        g.click('.states >> text=Gezdim');g.click('.next .act:has-text("Yol tarifi")');g.wait_for_selector('.smap .turn');g.click('#tabs >> text=Plan');g.wait_for_selector('.next');ok(True,'yol tarifi haritada')
+        g.click('.states >> text=Sonra');g.click('.fold:has-text("Geride kalanlar") summary');g.click('text=Şimdi git');ok(nxt()=='Singer Evi','sonraya birakilan yere donus')
+        for _ in range(3):g.locator('.next .states button').first.click()
+        g.wait_for_selector('text=Bugünkü plan bitti');ok(g.locator('text=Sıradaki gün').count()==1,'gun bitince yarin');shot('bugun-bitti')
     for h in ('','plan','harita','daha','yer/faberge','bilgi','cumle','adres','kur','kaynak','metro'):
         g.goto(U+'#'+h);g.wait_for_timeout(300);w=g.evaluate('document.documentElement.scrollWidth-innerWidth');ok(w<=0,f'yatay tasma yok: {h or "rehber"}')
     c.close()
