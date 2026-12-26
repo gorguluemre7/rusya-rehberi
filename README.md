@@ -14,6 +14,8 @@ Tarayıcı testi: `python3 src/e2e_harita.py` (gerekirse `CHROMIUM=/yol/chrome`)
 
 Ek yerlere fotoğraf ve tanıma verisi `src/yer_foto.py` ile bir kez eklenir (seçimler: `src/yer_foto_secim.json`), ardından `yenile.py` çalışır.
 
+Müzelerin öne çıkan eserleri `src/eserler.json` dosyasındadır; salon ve anlatımı değiştirince `yenile.py` yeterlidir. Eser fotoğrafları `src/eser_foto.py` ile eklenir (seçimler, sahipler ve lisanslar: `src/eser_foto_secim.json`), ardından `yenile.py` çalışır. Fotoğrafla tanıma eserleri kapsamaz.
+
 Tanımanın "eminim / emin değilim" kararı, rehberde olmayan yerlerin parmak izleri ve yeni referans fotoğraflar `src/tani.py` ile hesaplanır (veri: `src/data/tani.npz`, fotoğraf içermez). `python3 src/tani.py` yalnızca ölçer, `--write` sonucu `docs/` içine yazar; ardından `yenile.py` çalışır. Uygulanmış bir `docs/` üzerinde yeniden çalışmaz.
 
 ## Kişisel plan
@@ -25,6 +27,7 @@ Duraklar arası yürüyüş yolları `src/rota.py` ile bilgisayarda hesaplanır 
 - Yürüyüş yolları: Overture Maps, OpenStreetMap verisiyle (ODbL)
 - Leaflet (BSD-2), protomaps-leaflet ve PMTiles (BSD-3)
 - Fotoğraflar: Wikimedia Commons (Google Landmarks Dataset v2 üzerinden). Her fotoğrafın sahibi ve lisansı uygulamadaki "Fotoğraf kaynakları" sayfasındadır.
+- Müze eserlerinin fotoğrafları: Wikimedia Commons ve Flickr (Open Images üzerinden, CC BY 2.0)
 - Tanıma için ek örnekler: Google Landmarks Dataset v2 ve Open Images (Flickr, CC BY 2.0). Bu fotoğrafların kendisi uygulamada yoktur, yalnızca sayısal parmak izleri kullanılır.
 - Tanıma modeli: OpenCLIP ViT-B/16, LAION-400M (MIT)
 - ONNX Runtime Web (MIT)

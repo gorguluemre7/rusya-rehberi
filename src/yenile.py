@@ -11,6 +11,13 @@ for i,c,t,r,a,o,x,l,n in json.load(open(SRC+'/yerler.json')):
     else:D['yerler'].append(s)
 assert all('tr' in s for s in D['sights'])
 ids=[s['id'] for s in D['sights']+D['yerler']];assert len(ids)==len(set(ids))
+# highlight works of the museums; photos are prepared once by eser_foto.py
+EF=json.load(open(SRC+'/eser_foto.json'));D['eserler']=json.load(open(SRC+'/eserler.json'))
+for k,m in D['eserler'].items():
+    assert k in ids,k
+    for e in m['eserler']:e.update(EF.get(e['id'],{}))
+W=[e for m in D['eserler'].values() for e in m['eserler']];assert len(W)==len({e['id'] for e in W})
+have={f['n'] for f in D['files']};assert all(e['img'] in have for e in W if 'img' in e)
 for a in sys.argv[1:]:
     k,p=a.split('=',1);b=open(p,'rb').read();H[k]=dict(files=[])
     for i in range(0,len(b),12_000_000):
